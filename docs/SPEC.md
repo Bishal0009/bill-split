@@ -70,7 +70,8 @@ Payment       share_id, amount, paid_on, recorded_by, note
 Reminder      share_id, next_send_at, sent_count
 Conversation  id, household_id, kind (group | private), created_at
 Member        conversation_id, user_id, joined_at, left_at (optional)
-Message       id, conversation_id, sender_id, sent_at, body
+Message       id, conversation_id, sender_id, sent_at, body, attachments (photos, files),
+              edited_at (optional), deleted (bool)
 ```
 
 The **bill period** is `period_start` to `period_end`, both days included.
@@ -201,6 +202,10 @@ Everyone in the bill (owner and housemates) sees the full breakdown for all peop
 - **Household group chat**: one group per household with the owner and all current housemates, for bills or any other household matter.
 - **Private messages**: one-to-one conversations between people in the household.
 - **Fresh start for newcomers**: someone who joins sees only messages sent after they joined, in the group and in any conversation. Earlier history is never shown to them. A message is visible to a member only if it was sent at or after their `joined_at`.
+- **Private means private**: the owner cannot read private messages between housemates. There is no option for it.
+- **Photos and files**: messages can include photos and files, not only text.
+- **Edit and delete**: people can edit or delete their own messages.
+- **Leaving**: when someone leaves, they lose all access to that household's chat and messages, and to their previous stay. If they are later invited to another household, they start completely fresh there with no link to the old one.
 - **Disputes**: handled by the household owner.
 
 ## 9. Open questions
@@ -221,10 +226,7 @@ Everyone in the bill (owner and housemates) sees the full breakdown for all peop
 14. **More than one household**: can one owner manage several homes, or is it strictly one?
 15. **Bill types**: is the type-specific field list in section 3 right? Any others (water, council)?
 16. **GST**: should GST on the bill be shown separately, or just the total?
-17. **Private messages and the owner**: can the owner read private messages between housemates (for example to handle a dispute), or are they private to the two people?
-18. **Owner in private chats**: can housemates message the owner privately, and can the owner message each housemate privately?
-19. **When someone moves out**: are they removed from the group on their move-out date? Do they keep the messages they already saw? Do their old messages stay visible to others?
-20. **Message types**: text only, or also photos and files (for example a photo of a meter or receipt)? Should a bill be shareable into the chat?
-21. **Editing and deleting**: can people edit or delete their messages?
-22. **Chat notifications**: push notifications for new messages, with mute options?
-23. **Group chats beyond the household**: only one household group, or can people make smaller groups (for example one room)?
+17. **Owner in private chats**: can housemates message the owner privately, and can the owner message each housemate privately?
+18. **Chat notifications**: push notifications for new messages, with mute options?
+19. **Group chats beyond the household**: only one household group, or can people make smaller groups (for example one room)?
+20. **Bills after leaving**: a leaver loses access to the household, but a bill for their stay often arrives after they move out (e.g. E in the example). How should they see and pay that share: a temporary access to their final bills, a share sent outside the app, or something else?
