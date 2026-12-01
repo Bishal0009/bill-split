@@ -31,7 +31,7 @@ v1 does exactly that and nothing more. Everything else is in [Later phases](#7-l
 | Bills | All bills, newest first. |
 | Add bill | Upload a PDF, take or pick a photo, or enter manually. |
 | Review bill | The bill image or PDF is sent to a cloud service to be read. Values read from it are tagged **Extracted** and highlighted. The owner confirms or corrects each one. Nothing is used until period start, period end and total are confirmed. |
-| Split setup | Pre-filled from the housemates' dates. The owner can untick people who don't pay this bill, adjust weights or enter percentages or portions, and choose how vacant days are handled. |
+| Split setup | Pre-filled from the housemates' dates. The owner can untick people who don't pay this bill, adjust weights, or enter percentages or portions (and change them for any stretch), and choose how vacant days are handled. |
 | Breakdown | Each person's share with the step-by-step calculation (section 4.7). Share button creates a PDF. |
 
 Flow: **Add bill → Review extracted values → Split setup → Breakdown → Share.**
@@ -55,16 +55,32 @@ In practice the period breaks into segments where the same people are present, a
 ### 4.2 Weights, percentages and portions
 
 - **Weights**: default 1 per person, so everyone present on a day pays the same for that day. A couple counts as 2 people in the calculation. The owner can change a person's weight, or set a weight per room.
-- **Percentages or portions**: the owner can enter percentages (must total 100%) or portions (for example 2:1:1). These are always adjusted by days lived, never applied flat across the whole period. Within each segment the cost is split among the people present in proportion to their percentages, scaled up so the segment is fully covered.
+- **Percentages or portions, per stretch**: the bill period is split into stretches where the same people are present. Each stretch gets its own percentages (must total 100%) or portions (for example 2:1:1), applied only to that stretch's cost.
+  - **Default**: the owner enters one set of percentages for the bill. For each stretch the app pre-fills them scaled among the people present, so the stretch is fully covered.
+  - **Override**: the owner can change the percentages for any stretch. Other stretches keep their own values.
+  - The breakdown always says which split was used in each stretch, and whether it was the default or changed by the owner.
 
-**Example.** Bill $900.00 for 90 days ($10.00 a day). Alex and Sam live there the whole time. Jo arrives on day 61. Percentages: Alex 40%, Sam 40%, Jo 20%.
+**Example.** Bill $900.00 for 90 days ($10.00 a day). Alex and Sam live there the whole time. Jo arrives on day 61. The owner enters Alex 40%, Sam 40%, Jo 20%.
 
-| Segment | Present | Segment cost | Split | Each pays |
+Default (pre-filled):
+
+| Stretch | Present | Stretch cost | Split used | Each pays |
 |---|---|---|---|---|
-| Days 1 to 60 | Alex, Sam | 60 × $10.00 = $600.00 | 40 : 40, so 50% each | Alex $300.00, Sam $300.00 |
-| Days 61 to 90 | Alex, Sam, Jo | 30 × $10.00 = $300.00 | 40% : 40% : 20% | Alex $120.00, Sam $120.00, Jo $60.00 |
+| Days 1 to 60 | Alex, Sam | 60 × $10.00 = $600.00 | 50% : 50% (40 : 40 scaled up, default) | Alex $300.00, Sam $300.00 |
+| Days 61 to 90 | Alex, Sam, Jo | 30 × $10.00 = $300.00 | 40% : 40% : 20% (default) | Alex $120.00, Sam $120.00, Jo $60.00 |
 
-Totals: Alex $420.00, Sam $420.00, Jo $60.00 = $900.00. With an equal split instead, the same steps give Alex $400.00, Sam $400.00, Jo $100.00.
+Totals: Alex $420.00, Sam $420.00, Jo $60.00 = $900.00.
+
+Owner changes days 1 to 60 to Alex 60%, Sam 40%:
+
+| Stretch | Present | Stretch cost | Split used | Each pays |
+|---|---|---|---|---|
+| Days 1 to 60 | Alex, Sam | $600.00 | 60% : 40% (changed by owner) | Alex $360.00, Sam $240.00 |
+| Days 61 to 90 | Alex, Sam, Jo | $300.00 | 40% : 40% : 20% (default) | Alex $120.00, Sam $120.00, Jo $60.00 |
+
+Totals: Alex $480.00, Sam $360.00, Jo $60.00 = $900.00.
+
+With an equal split and no percentages, the same steps give Alex $400.00, Sam $400.00, Jo $100.00.
 
 ### 4.3 Excluding someone from a bill
 
@@ -147,7 +163,8 @@ Bill        id, household_id, type, provider, period_start, period_end, due_date
             total_amount, source (upload | manual), file (optional)
 BillField   bill_id, field, extracted_value, confirmed_value, confirmed (bool)
 Split       bill_id, method (weights | percentages | portions),
-            values (per person), excluded (housemate ids),
+            values (per person, bill default), stretch_overrides (per stretch: values),
+            excluded (housemate ids),
             vacant_handling (A | B | C, default A), vacant_assignee (for C)
 Share       bill_id, housemate_id (or owner), days, amount (AUD, 2 dp), explanation
 ```
