@@ -209,6 +209,7 @@ Everyone in the bill (owner and housemates) sees the full breakdown for all peop
 - The owner sees "money not yet received" per person and in total.
 - The owner gets reminders for shares not fully paid.
 - **People who have left**: a bill for their stay can arrive after they move out. Their share is still calculated in the app as usual, but they no longer have access, so the owner sends them the amount outside the app (for example by message or email). The share stays on the owner's list as "money not yet received" until the owner marks it received (full or partial), the same as any other share.
+- **People who have left but use the app in another household** (same account): instead of only hearing about it outside the app, they see one private balance card, "You owe $X.XX to your previous household", with that bill's breakdown. Nothing else from the old household: no chat, no history, no other bills. The new household's owner never sees this card. The old owner marks the amount received, and after that the old household is closed for them for good.
 
 ## 8. Chat
 
@@ -241,4 +242,3 @@ Everyone in the bill (owner and housemates) sees the full breakdown for all peop
 16. **Owner in private chats**: can housemates message the owner privately, and can the owner message each housemate privately?
 17. **Chat notifications**: push notifications for new messages, with mute options?
 18. **Group chats beyond the household**: only one household group, or can people make smaller groups (for example one room)?
-19. **Leaver who is also an app user elsewhere**: if someone who left has a final bill pending here and is (or becomes) a member or owner of another household in the app, should their pending share reach them in the app, or still be handled outside it? Ideas are being discussed separately.
