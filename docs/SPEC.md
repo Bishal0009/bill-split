@@ -1,7 +1,7 @@
 # BillSplit spec (draft for review)
 
 Status: draft. No app code until this is reviewed.
-Anything marked **Proposed** is a suggestion that needs your OK. Anything unclear is listed in [Open questions](#8-open-questions).
+Anything marked **Proposed** is a suggestion that needs your OK. Anything unclear is listed in [Open questions](#9-open-questions).
 
 ## 1. Scope
 
@@ -29,6 +29,7 @@ Anything marked **Proposed** is a suggestion that needs your OK. Anything unclea
 | Split preview | Each person's share plus the step-by-step calculation. Owner can go back and change rules. Then publish. |
 | Bill detail | Shares, payment status per person, calculation, original bill file. |
 | Payments | Money not yet received, grouped by person. Record full or partial payment. |
+| Chat | Household group chat and private messages (section 8). |
 | Settings | Room rent visibility toggle, reminder settings. |
 
 Main owner flow: **Add bill → Review extracted fields → Split setup → Split preview → Publish → Track payments.**
@@ -39,6 +40,7 @@ Main owner flow: **Add bill → Review extracted fields → Split setup → Spli
 |---|---|
 | Accept invite / log in | Join the household the owner invited them to. |
 | My shares | Their own shares only, with paid, partly paid or unpaid status. |
+| Chat | Household group chat and private messages (section 8). |
 | Bill detail | Their amount, the full calculation for the bill (everyone's days and shares), and the original bill file so they can verify it themselves. |
 
 Transparency is a principle: nothing about how a bill was split is hidden. The only thing hidden by default is room rent (see section 5).
@@ -66,6 +68,9 @@ Share         bill_id, housemate_id (or owner), days_counted, amount (AUD, 2 dp)
 Payment       share_id, amount, paid_on, recorded_by, note
               -> Share status: unpaid | partial | paid (derived from payments)
 Reminder      share_id, next_send_at, sent_count
+Conversation  id, household_id, kind (group | private), created_at
+Member        conversation_id, user_id, joined_at, left_at (optional)
+Message       id, conversation_id, sender_id, sent_at, body
 ```
 
 The **bill period** is `period_start` to `period_end`, both days included.
@@ -173,6 +178,7 @@ Everyone in the bill (owner and housemates) sees the full breakdown for all peop
 - The app is built for fairness and trust, not to hide anything. Housemates see the full calculation of every bill they are part of and the uploaded bill itself.
 - Room rent is the one exception: hidden from housemates by default. The owner can turn on "Show room rent to housemates" in Settings.
 - Housemates only see bills they are part of, and only in their own household.
+- Payment status is visible to the owner only. Housemates see their own status, never whether others have paid.
 
 ## 6. Bill upload and extraction
 
@@ -190,7 +196,14 @@ Everyone in the bill (owner and housemates) sees the full breakdown for all peop
 - The owner sees "money not yet received" per person and in total.
 - The owner gets reminders for shares not fully paid.
 
-## 8. Open questions
+## 8. Chat
+
+- **Household group chat**: one group per household with the owner and all current housemates, for bills or any other household matter.
+- **Private messages**: one-to-one conversations between people in the household.
+- **Fresh start for newcomers**: someone who joins sees only messages sent after they joined, in the group and in any conversation. Earlier history is never shown to them. A message is visible to a member only if it was sent at or after their `joined_at`.
+- **Disputes**: handled by the household owner.
+
+## 9. Open questions
 
 1. **Tech stack**: any preference for the cross-platform framework (for example React Native or Flutter) and where data is stored? Not decided.
 2. **Equal / percentages / portions with move dates**: if someone moves out mid-period, should a percentage split be applied as-is, or prorated by days too?
@@ -208,4 +221,10 @@ Everyone in the bill (owner and housemates) sees the full breakdown for all peop
 14. **More than one household**: can one owner manage several homes, or is it strictly one?
 15. **Bill types**: is the type-specific field list in section 3 right? Any others (water, council)?
 16. **GST**: should GST on the bill be shown separately, or just the total?
-17. **Other housemates' payment status**: housemates can see everyone's share in the calculation. Should they also see who has paid, or only the owner?
+17. **Private messages and the owner**: can the owner read private messages between housemates (for example to handle a dispute), or are they private to the two people?
+18. **Owner in private chats**: can housemates message the owner privately, and can the owner message each housemate privately?
+19. **When someone moves out**: are they removed from the group on their move-out date? Do they keep the messages they already saw? Do their old messages stay visible to others?
+20. **Message types**: text only, or also photos and files (for example a photo of a meter or receipt)? Should a bill be shareable into the chat?
+21. **Editing and deleting**: can people edit or delete their messages?
+22. **Chat notifications**: push notifications for new messages, with mute options?
+23. **Group chats beyond the household**: only one household group, or can people make smaller groups (for example one room)?
