@@ -1,18 +1,17 @@
 /**
- * App state, kept on the phone only (spec 6.2) in a local SQLite database
- * through expo-sqlite's key-value store.
+ * App state, kept on the phone only (spec 6.2). See persist.ts.
  */
-import Storage from 'expo-sqlite/kv-store';
 import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react';
 
 import type { Housemate, Id, Room } from '../core/types';
 import { EMPTY_STATE, type AppState, type Bill, type Household } from './model';
+import { loadRaw, saveRaw } from './persist';
 
 const KEY = 'billsplit-state-v1';
 
 function load(): AppState {
   try {
-    const raw = Storage.getItemSync(KEY);
+    const raw = loadRaw(KEY);
     if (!raw) return EMPTY_STATE;
     return { ...EMPTY_STATE, ...(JSON.parse(raw) as AppState) };
   } catch {
@@ -48,7 +47,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const update = useCallback((f: (s: AppState) => AppState) => {
     setState((prev) => {
       const next = f(prev);
-      Storage.setItemAsync(KEY, JSON.stringify(next)).catch((e) => console.warn('Could not save', e));
+      saveRaw(KEY, JSON.stringify(next));
       return next;
     });
   }, []);

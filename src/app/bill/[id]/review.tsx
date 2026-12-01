@@ -5,14 +5,15 @@
  */
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { Alert, Image, View } from 'react-native';
+import { Image, View } from 'react-native';
 
 import { formatDate, isValidISODate } from '../../../core/dates';
 import { centsToInput, formatCents, parseAmountToCents } from '../../../core/money';
-import { describeExtractError, extractBill } from '../../../services/extract';
+import { BILL_READING_AVAILABLE, describeExtractError, extractBill } from '../../../services/extract';
 import { deleteBillFile, isPdf } from '../../../services/files';
 import { BILL_FIELDS, billIsReady, type Bill, type BillFieldName } from '../../../state/model';
 import { useBill, useStore } from '../../../state/store';
+import { ConfirmButton } from '../../../ui/ConfirmButton';
 import { Badge, Body, Button, Card, Check, Choice, DateInput, ErrorText, Field, Input, Muted, Row, Screen } from '../../../ui/kit';
 
 const TYPES = ['Electricity', 'Gas', 'Internet', 'Water', 'Phone'];
@@ -144,7 +145,7 @@ export default function ReviewBillScreen() {
             {bill.extraction?.status === 'failed' ? (
               <>
                 <ErrorText>{bill.extraction.error}</ErrorText>
-                <Button kind="secondary" title="Try reading again" onPress={runExtraction} />
+                {BILL_READING_AVAILABLE ? <Button kind="secondary" title="Try reading again" onPress={runExtraction} /> : null}
               </>
             ) : null}
             {bill.extraction?.status === 'done' ? (
@@ -205,23 +206,14 @@ export default function ReviewBillScreen() {
           <Muted>The split uses only the period start, period end and total. The whole bill is shared by days lived.</Muted>
         </Card>
 
-        <Button
-          kind="danger"
+        <ConfirmButton
           title="Delete bill"
-          onPress={() =>
-            Alert.alert('Delete this bill?', 'This removes the bill and its file from the phone.', [
-              { text: 'Cancel', style: 'cancel' },
-              {
-                text: 'Delete',
-                style: 'destructive',
-                onPress: () => {
-                  deleteBillFile(bill.file);
-                  deleteBill(bill.id);
-                  router.dismissTo('/');
-                },
-              },
-            ])
-          }
+          confirmTitle="Tap again to delete this bill"
+          onConfirm={() => {
+            deleteBillFile(bill.file);
+            deleteBill(bill.id);
+            router.dismissTo('/');
+          }}
         />
       </Screen>
     </>

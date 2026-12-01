@@ -1,10 +1,10 @@
 /** Add or edit a room. */
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Alert } from 'react-native';
 
 import { newId } from '../../state/model';
 import { useStore } from '../../state/store';
+import { ConfirmButton } from '../../ui/ConfirmButton';
 import { Button, Card, ErrorText, Field, Input, Screen } from '../../ui/kit';
 
 export default function RoomScreen() {
@@ -41,23 +41,14 @@ export default function RoomScreen() {
           {error ? <ErrorText>{error}</ErrorText> : null}
         </Card>
         {existing ? (
-          <Button
-            kind="danger"
+          <ConfirmButton
             title="Delete room"
+            confirmTitle="Tap again to delete"
             disabled={used}
-            onPress={() =>
-              Alert.alert('Delete room?', existing.name, [
-                { text: 'Cancel', style: 'cancel' },
-                {
-                  text: 'Delete',
-                  style: 'destructive',
-                  onPress: () => {
-                    deleteRoom(existing.id);
-                    router.back();
-                  },
-                },
-              ])
-            }
+            onConfirm={() => {
+              deleteRoom(existing.id);
+              router.back();
+            }}
           />
         ) : null}
         {existing && used ? <ErrorText>Someone lives (or lived) in this room, so it can't be deleted.</ErrorText> : null}

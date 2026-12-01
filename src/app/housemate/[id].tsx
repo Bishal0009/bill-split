@@ -1,12 +1,12 @@
 /** Add or edit a housemate: name, room, move-in, move-out, weight, partner, owner (spec 3). */
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Alert } from 'react-native';
 
 import { toISODate, type ISODate } from '../../core/dates';
 import type { Housemate } from '../../core/types';
 import { newId } from '../../state/model';
 import { useStore } from '../../state/store';
+import { ConfirmButton } from '../../ui/ConfirmButton';
 import { Button, Card, Check, Choice, DateInput, ErrorText, Field, Input, Muted, Screen } from '../../ui/kit';
 
 export default function HousemateScreen() {
@@ -79,27 +79,17 @@ export default function HousemateScreen() {
           {error ? <ErrorText>{error}</ErrorText> : null}
         </Card>
         {existing ? (
-          <Button
-            kind="danger"
-            title="Remove housemate"
-            onPress={() =>
-              Alert.alert(
-                'Remove housemate?',
-                'Bills that include this person will no longer count them. To keep older bills right when someone leaves, set a move-out date instead.',
-                [
-                  { text: 'Cancel', style: 'cancel' },
-                  {
-                    text: 'Remove',
-                    style: 'destructive',
-                    onPress: () => {
-                      deleteHousemate(existing.id);
-                      router.back();
-                    },
-                  },
-                ],
-              )
-            }
-          />
+          <>
+            <Muted>To keep older bills right when someone leaves, set a move-out date instead of removing them.</Muted>
+            <ConfirmButton
+              title="Remove housemate"
+              confirmTitle="Tap again to remove"
+              onConfirm={() => {
+                deleteHousemate(existing.id);
+                router.back();
+              }}
+            />
+          </>
         ) : null}
       </Screen>
     </>

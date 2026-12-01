@@ -18,7 +18,7 @@ function extensionFor(name: string, mimeType: string): string {
 }
 
 /** Copy a picked file (document picker or camera) into permanent storage. */
-export function keepBillFile(sourceUri: string, name: string, mimeType: string, billId: string): BillFile {
+export async function keepBillFile(sourceUri: string, name: string, mimeType: string, billId: string): Promise<BillFile> {
   const src = new File(sourceUri);
   const dest = new File(billsDir(), `${billId}${extensionFor(name, mimeType)}`);
   if (dest.exists) dest.delete();

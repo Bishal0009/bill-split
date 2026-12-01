@@ -43,6 +43,8 @@ const PROMPT = `This is an Australian utility bill. Read these values from it:
 Dates must be YYYY-MM-DD; Australian bills write dates day first (e.g. 17/02/2026 is 2026-02-17).
 Use the amount due for this bill's period, not a previous balance on its own. If a value is not on the bill or you are unsure, return null for it rather than guessing.`;
 
+export const BILL_READING_AVAILABLE = true;
+
 export class MissingApiKeyError extends Error {
   constructor() {
     super('Add your Anthropic API key in Settings to read bills automatically.');

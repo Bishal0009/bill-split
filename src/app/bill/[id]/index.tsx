@@ -1,14 +1,14 @@
 /** Breakdown (spec 3, 4.7): each share with its step-by-step calculation, and Share as PDF. */
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Alert, Image, Pressable, Text, View } from 'react-native';
+import { Image, Pressable, Text, View } from 'react-native';
 
 import { formatShortRange } from '../../../core/dates';
 import { billHeadline, dailyCostLine, explainLine, stretchSplitLabel } from '../../../core/explain';
 import { formatCents } from '../../../core/money';
 import { calculateSplit, money } from '../../../core/split';
 import { isPdf } from '../../../services/files';
-import { shareBreakdownPdf } from '../../../services/pdf';
+import { PDF_SHARING_AVAILABLE, shareBreakdownPdf } from '../../../services/pdf';
 import { billForSplit, billIsReady } from '../../../state/model';
 import { useBill, useStore } from '../../../state/store';
 import { Body, Button, Card, colors, ErrorText, Muted, Row, Screen, Title } from '../../../ui/kit';
@@ -19,6 +19,7 @@ export default function BreakdownScreen() {
   const { state } = useStore();
   const [open, setOpen] = useState<string | null>(null);
   const [sharing, setSharing] = useState(false);
+  const [shareError, setShareError] = useState('');
 
   if (!bill) return <Screen><Body>Bill not found.</Body></Screen>;
   if (!billIsReady(bill)) {
@@ -55,6 +56,7 @@ export default function BreakdownScreen() {
 
   const share = async () => {
     setSharing(true);
+    setShareError('');
     try {
       await shareBreakdownPdf({
         result,
@@ -64,7 +66,7 @@ export default function BreakdownScreen() {
         rooms: state.rooms,
       });
     } catch (e) {
-      Alert.alert('Could not create the PDF', e instanceof Error ? e.message : String(e));
+      setShareError(`Could not create the PDF: ${e instanceof Error ? e.message : String(e)}`);
     } finally {
       setSharing(false);
     }
@@ -75,7 +77,18 @@ export default function BreakdownScreen() {
   return (
     <>
       <Stack.Screen options={{ title: bill.type || 'Breakdown' }} />
-      <Screen footer={<Button title="Share as PDF" onPress={share} busy={sharing} />}>
+      <Screen
+        footer={
+          PDF_SHARING_AVAILABLE ? (
+            <>
+              {shareError ? <ErrorText>{shareError}</ErrorText> : null}
+              <Button title="Share as PDF" onPress={share} busy={sharing} />
+            </>
+          ) : (
+            <Muted>Sharing as PDF works in the phone app. This preview shows the same breakdown on screen.</Muted>
+          )
+        }
+      >
         <Card>
           <Body bold>{billHeadline(result)}</Body>
           {bill.provider ? <Muted>Provider: {bill.provider}</Muted> : null}

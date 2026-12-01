@@ -10,6 +10,8 @@ import type { Bill } from '../state/model';
 import { breakdownHtml } from './breakdownHtml';
 import { isPdf, readBase64, readBytes } from './files';
 
+export const PDF_SHARING_AVAILABLE = true;
+
 export async function shareBreakdownPdf(opts: {
   result: SplitOk;
   bill: Bill;
