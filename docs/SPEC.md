@@ -103,7 +103,19 @@ The split always uses only `period_start`, `period_end` and `total_amount`. Per-
 - **Weights**: the owner sets a weight per person or per room (default 1). Used in step 3 above.
 - **Exclusions**: an excluded person gets weight 0 for that bill only.
 - **Owner pays a share**: the owner can take a fixed amount or percentage first. The rest is split by the chosen method.
-- **Equal / percentages / portions**: the owner can skip proration and enter an equal split, percentages (must total 100%) or portions (for example 2:1:1). How these combine with move-in and move-out dates is Q2.
+- **Percentages / portions**: the owner can enter percentages (must total 100%) or portions (for example 2:1:1). These are always adjusted by days lived, never applied flat across the whole period:
+  1. Split the bill period into segments where the same people are present.
+  2. Each segment's cost = daily cost × days in the segment.
+  3. Within a segment, split its cost among the people present, in proportion to their percentages or portions. Someone not present in a segment pays nothing for it, and the others' percentages are scaled up so the segment is fully covered.
+
+  **Example.** Bill $900.00 for 90 days ($10.00 a day). Alex and Sam live there the whole time. Jo arrives on day 61. Percentages: Alex 40%, Sam 40%, Jo 20%.
+
+  | Segment | Present | Segment cost | Split | Each pays |
+  |---|---|---|---|---|
+  | Days 1 to 60 | Alex, Sam | 60 × $10.00 = $600.00 | 40 : 40, so 50% each | Alex $300.00, Sam $300.00 |
+  | Days 61 to 90 | Alex, Sam, Jo | 30 × $10.00 = $300.00 | 40% : 40% : 20% | Alex $120.00, Sam $120.00, Jo $60.00 |
+
+  Totals: Alex $420.00, Sam $420.00, Jo $60.00 = $900.00. With an equal split instead, the same steps give Alex $400.00, Sam $400.00, Jo $100.00.
 
 ### 4.4 Vacant days
 
@@ -211,22 +223,21 @@ Everyone in the bill (owner and housemates) sees the full breakdown for all peop
 ## 9. Open questions
 
 1. **Tech stack**: any preference for the cross-platform framework (for example React Native or Flutter) and where data is stored? Not decided.
-2. **Equal / percentages / portions with move dates**: if someone moves out mid-period, should a percentage split be applied as-is, or prorated by days too?
-3. **Couple as 1 unit**: how is the unit's share billed: to one person, or split between the two? Who records their payment?
-4. **Is the owner a housemate?** Does the owner live there and take part in splits like everyone else, or only when "owner pays a share" is set?
-5. **Vacant-day options**: are A, B and C (section 4.4) the right choices? Should the default be A?
-6. **Weights by room**: when a room has a weight, how is it divided between people in that room (equally, or by person weight)?
-7. **Room rent**: is rent itself split or tracked in the app, or is it stored only for reference?
-8. **Payments by housemates**: can a housemate mark their own share as paid (owner confirms), or does only the owner record payments?
-9. **Reminders**: do housemates also get reminders? How often, and starting when (due date, or days after sharing)?
-10. **Payment method**: just record "paid", or support bank transfer details / PayID for convenience?
-11. **Rounding leftover cents**: OK with the approach in 4.5?
-12. **Extraction privacy**: is it OK to send bill images to a cloud service for reading, or must it happen on the phone?
-13. **Invites**: how should housemates be invited (link, email, phone number)?
-14. **More than one household**: can one owner manage several homes, or is it strictly one?
-15. **Bill types**: is the type-specific field list in section 3 right? Any others (water, council)?
-16. **GST**: should GST on the bill be shown separately, or just the total?
-17. **Owner in private chats**: can housemates message the owner privately, and can the owner message each housemate privately?
-18. **Chat notifications**: push notifications for new messages, with mute options?
-19. **Group chats beyond the household**: only one household group, or can people make smaller groups (for example one room)?
-20. **Bills after leaving**: a leaver loses access to the household, but a bill for their stay often arrives after they move out (e.g. E in the example). How should they see and pay that share: a temporary access to their final bills, a share sent outside the app, or something else?
+2. **Couple as 1 unit**: how is the unit's share billed: to one person, or split between the two? Who records their payment?
+3. **Is the owner a housemate?** Does the owner live there and take part in splits like everyone else, or only when "owner pays a share" is set?
+4. **Vacant-day options**: are A, B and C (section 4.4) the right choices? Should the default be A?
+5. **Weights by room**: when a room has a weight, how is it divided between people in that room (equally, or by person weight)?
+6. **Room rent**: is rent itself split or tracked in the app, or is it stored only for reference?
+7. **Payments by housemates**: can a housemate mark their own share as paid (owner confirms), or does only the owner record payments?
+8. **Reminders**: do housemates also get reminders? How often, and starting when (due date, or days after sharing)?
+9. **Payment method**: just record "paid", or support bank transfer details / PayID for convenience?
+10. **Rounding leftover cents**: OK with the approach in 4.5?
+11. **Extraction privacy**: is it OK to send bill images to a cloud service for reading, or must it happen on the phone?
+12. **Invites**: how should housemates be invited (link, email, phone number)?
+13. **More than one household**: can one owner manage several homes, or is it strictly one?
+14. **Bill types**: is the type-specific field list in section 3 right? Any others (water, council)?
+15. **GST**: should GST on the bill be shown separately, or just the total?
+16. **Owner in private chats**: can housemates message the owner privately, and can the owner message each housemate privately?
+17. **Chat notifications**: push notifications for new messages, with mute options?
+18. **Group chats beyond the household**: only one household group, or can people make smaller groups (for example one room)?
+19. **Bills after leaving**: a leaver loses access to the household, but a bill for their stay often arrives after they move out (e.g. E in the example). How should they see and pay that share: a temporary access to their final bills, a share sent outside the app, or something else?
