@@ -1,7 +1,7 @@
 # BillSplit spec (draft for review)
 
-Status: draft. No app code until this is reviewed.
-Anything marked **Proposed** is a suggestion that needs your OK. Anything unclear is listed in [Open questions for v1](#6-open-questions-for-v1).
+Status: ready for review. No app code until this is approved.
+v1 decisions are listed in [section 6](#6-v1-decisions).
 
 ## 1. Why this app exists
 
@@ -12,11 +12,13 @@ v1 does exactly that and nothing more. Everything else is in [Later phases](#7-l
 ## 2. v1 scope
 
 - One mobile app for iOS and Android, built from a single cross-platform codebase.
-- Used by the **owner** only. Housemates don't need the app in v1; they receive the breakdown.
+- Used by the **owner** only. Housemates don't need the app in v1; they receive the breakdown as a PDF.
+- The owner lives in the house and pays a share like everyone else.
+- All data stays on the owner's phone in v1.
 - One household: rooms and housemates with move-in and move-out dates.
 - Utility bills of any type (electricity, gas, internet, phone, and so on).
 - Bill entry by upload (PDF or photo) with automatic reading of dates and amount, confirmed by the owner. Manual entry too.
-- Day-by-day split, with the owner's weights or percentages and the owner's choice for vacant days.
+- Day-by-day split, with the owner's weights or percentages, per-bill exclusions, and the owner's choice for vacant days.
 - A clear breakdown of every share that the owner can share with housemates.
 - Currency AUD. Every amount is shown with 2 digits after the decimal point, rounded (for example `$183.50`, never `$184`).
 
@@ -25,16 +27,16 @@ v1 does exactly that and nothing more. Everything else is in [Later phases](#7-l
 | Screen | What it does |
 |---|---|
 | Household | Household name and rooms. |
-| Housemates | Add, edit, remove. Name, room, move-in date, move-out date (optional), weight (default 1). Past housemates are kept so older bills still work. |
+| Housemates | Add, edit, remove (the owner is one of them). Name, room, move-in date, move-out date (optional), weight (default 1). Past housemates are kept so older bills still work. |
 | Bills | All bills, newest first. |
 | Add bill | Upload a PDF, take or pick a photo, or enter manually. |
-| Review bill | Values read from the bill are tagged **Extracted** and highlighted. The owner confirms or corrects each one. Nothing is used until period start, period end and total are confirmed. |
-| Split setup | Pre-filled from the housemates' dates. The owner can adjust weights or enter percentages or portions, and choose how vacant days are handled. |
-| Breakdown | Each person's share with the step-by-step calculation (section 4.6). Share button sends it to housemates. |
+| Review bill | The bill image or PDF is sent to a cloud service to be read. Values read from it are tagged **Extracted** and highlighted. The owner confirms or corrects each one. Nothing is used until period start, period end and total are confirmed. |
+| Split setup | Pre-filled from the housemates' dates. The owner can untick people who don't pay this bill, adjust weights or enter percentages or portions, and choose how vacant days are handled. |
+| Breakdown | Each person's share with the step-by-step calculation (section 4.7). Share button creates a PDF. |
 
 Flow: **Add bill → Review extracted values → Split setup → Breakdown → Share.**
 
-**Sharing the breakdown (Proposed):** the Share button uses the phone's normal share sheet (WhatsApp, Messages, email and so on). It sends the full breakdown for everyone plus the original bill file, so housemates can check the numbers themselves. Nothing is hidden: transparency is a principle of the app.
+**Sharing the breakdown:** the Share button creates a PDF and opens the phone's normal share sheet (WhatsApp, Messages, email and so on). The PDF holds the full breakdown for everyone plus the original bill, so housemates can check the numbers themselves. Nothing is hidden: transparency is a principle of the app.
 
 **Bill reading:** the app reads bill type, provider, period start, period end, due date and total amount. Anything it can't read is left empty for the owner to fill in. The original file is kept with the bill. The split only ever uses period start, period end and total amount. Per-person usage can't be measured, so the whole bill (supply and usage charges together) is shared by days lived.
 
@@ -43,10 +45,10 @@ Flow: **Add bill → Review extracted values → Split setup → Breakdown → S
 ### 4.1 Day by day
 
 1. Daily cost = total amount ÷ number of days in the bill period (both end days included).
-2. For each day, find who lived there (move-in on or before that day, and no move-out or move-out on or after that day).
+2. For each day, find who lived there (move-in on or before that day, and no move-out or move-out on or after that day), leaving out anyone excluded from this bill.
 3. Split that day's cost among them by weight: `person's part = daily cost × person's weight ÷ sum of weights present that day`.
 4. A person's share = sum of their daily parts.
-5. Round to cents only at the end (section 4.5).
+5. Round to cents only at the end (section 4.6).
 
 In practice the period breaks into segments where the same people are present, and each segment is split among those people. That's how the breakdown shows it.
 
@@ -64,7 +66,11 @@ In practice the period breaks into segments where the same people are present, a
 
 Totals: Alex $420.00, Sam $420.00, Jo $60.00 = $900.00. With an equal split instead, the same steps give Alex $400.00, Sam $400.00, Jo $100.00.
 
-### 4.3 Vacant days
+### 4.3 Excluding someone from a bill
+
+The owner can exclude a person from a specific bill, for example someone who doesn't use the internet. They are left out of every day of that bill, as if they didn't live there for it. Example: 5 people live there the whole period, the internet bill is $100.00 and one person is excluded, so the other 4 pay $25.00 each. Excluding someone does not create vacant days.
+
+### 4.4 Vacant days
 
 A vacant day is a day when a room has nobody in it. The owner chooses for each bill:
 
@@ -72,7 +78,7 @@ A vacant day is a day when a room has nobody in it. The owner chooses for each b
 - **B. Owner pays**: the vacant room's part of the day is charged to the owner.
 - **C. Assign manually**: the owner picks who pays the vacant part.
 
-### 4.4 Worked example (real case, illustrative numbers)
+### 4.5 Worked example (real case, illustrative numbers)
 
 3-bedroom flat, 5 people. Quarterly electricity bill, **1 Jan to 31 Mar 2026 (90 days), $900.00**. The amount is made up for the example.
 
@@ -103,11 +109,11 @@ Daily cost = $900.00 ÷ 90 = **$10.00 per day**.
 
 **Same bill, vacant days paid by owner (B):** the 7 vacant days cost 7 × $2.00 = $14.00 for the owner. A, B, C, D each pay 40 × $2.00 + 7 × $2.00 + 43 × $2.00 = $180.00. E $80.00, F $86.00, owner $14.00. Total $900.00.
 
-### 4.5 Rounding (Proposed)
+### 4.6 Rounding
 
 Work in exact amounts and round each share to the nearest cent at the end. If the rounded shares don't add up to the bill total, the leftover cent(s) go to the share(s) that lost the most in rounding, so shares always add up to the bill exactly. The breakdown says when this happened.
 
-### 4.6 The breakdown
+### 4.7 The breakdown
 
 Every share comes with an explanation in plain words, built from the same numbers the app used. For F in the first case:
 
@@ -128,19 +134,22 @@ Bill        id, household_id, type, provider, period_start, period_end, due_date
             total_amount, source (upload | manual), file (optional)
 BillField   bill_id, field, extracted_value, confirmed_value, confirmed (bool)
 Split       bill_id, method (weights | percentages | portions),
-            values (per person), vacant_handling (A | B | C), vacant_assignee (for C)
+            values (per person), excluded (housemate ids),
+            vacant_handling (A | B | C, default A), vacant_assignee (for C)
 Share       bill_id, housemate_id (or owner), days, amount (AUD, 2 dp), explanation
 ```
 
-## 6. Open questions for v1
+## 6. v1 decisions
 
-1. **Tech stack and storage**: any preference for the framework (for example React Native or Flutter)? In v1 only the owner uses the app; is it fine to keep the data on the phone only, or should it be backed up to an account?
-2. **Do you live there?** Should the owner be one of the people the bill is split among, or only pay when vacant days are set to "Owner pays"?
-3. **Vacant days**: are A, B and C (section 4.3) the right choices, with A as the default?
-4. **Room weights**: when a room has a weight, is it split equally between the people in that room?
-5. **Rounding**: OK with the approach in 4.5?
-6. **Bill reading**: is it OK to send bill images to a cloud service to read them, or must that happen on the phone?
-7. **Sharing**: is the share-sheet approach in section 3 what you want (image, PDF or text)?
+1. **Framework**: React Native with Expo (TypeScript), one codebase for iOS and Android. Chosen because it has mature tools for local storage, PDF creation and the share sheet.
+2. **Storage**: all data stays on the owner's phone (local database). No accounts or cloud backup in v1.
+3. **Owner**: lives there and is split like any other housemate.
+4. **Vacant days**: options A, B and C, with A (shared by those present) as the default.
+5. **Room weights**: a room's weight is split equally between the people in that room.
+6. **Exclusions**: in v1, per bill (section 4.3).
+7. **Rounding**: as in section 4.6.
+8. **Bill reading**: bill images and PDFs go to a cloud service to be read; the owner confirms every value. Which service is chosen during the build.
+9. **Sharing**: the breakdown is shared as a PDF.
 
 ## 7. Later phases
 
@@ -152,7 +161,7 @@ These are agreed or discussed but not in v1. Decisions already made are kept.
 - Payment tracking: each share is unpaid, partial or paid. Only the owner sees others' payment status; housemates see only their own.
 - The owner gets reminders for money not yet received.
 - People who have left: the owner sends the amount outside the app and marks it received in the app. If they use the app in another household with the same account, they see one private card, "You owe $X.XX to your previous household", with the breakdown. Nothing else from the old household, and the new owner never sees it. Once marked received, the old household is closed for them.
-- More split options: couple counted as 1 unit per calculation, excluding someone from a bill, owner paying a fixed share.
+- More split options: couple counted as 1 unit per calculation, owner paying a fixed share.
 
 **Phase 3: household chat**
 - One group chat per household and private one-to-one messages.
