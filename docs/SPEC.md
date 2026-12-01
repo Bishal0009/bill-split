@@ -27,7 +27,7 @@ v1 does exactly that and nothing more. Everything else is in [Later phases](#7-l
 | Screen | What it does |
 |---|---|
 | Household | Household name and rooms. |
-| Housemates | Add, edit, remove (the owner is one of them). Name, room, move-in date, move-out date (optional), weight (default 1). Past housemates are kept so older bills still work. |
+| Housemates | Add, edit, remove (the owner is one of them). Name, room, move-in date, move-out date (optional), weight (default 1), partner (to mark a couple). Past housemates are kept so older bills still work. |
 | Bills | All bills, newest first. |
 | Add bill | Upload a PDF, take or pick a photo, or enter manually. |
 | Review bill | The bill image or PDF is sent to a cloud service to be read. Values read from it are tagged **Extracted** and highlighted. The owner confirms or corrects each one. Nothing is used until period start, period end and total are confirmed. |
@@ -54,7 +54,7 @@ In practice the period breaks into segments where the same people are present, a
 
 ### 4.2 Weights, percentages and portions
 
-- **Weights**: default 1 per person, so everyone present on a day pays the same for that day. A couple counts as 2 people. The owner can change a person's weight, or set a weight per room.
+- **Weights**: default 1 per person, so everyone present on a day pays the same for that day. A couple counts as 2 people in the calculation. The owner can change a person's weight, or set a weight per room.
 - **Percentages or portions**: the owner can enter percentages (must total 100%) or portions (for example 2:1:1). These are always adjusted by days lived, never applied flat across the whole period. Within each segment the cost is split among the people present in proportion to their percentages, scaled up so the segment is fully covered.
 
 **Example.** Bill $900.00 for 90 days ($10.00 a day). Alex and Sam live there the whole time. Jo arrives on day 61. Percentages: Alex 40%, Sam 40%, Jo 20%.
@@ -107,7 +107,17 @@ Daily cost = $900.00 ÷ 90 = **$10.00 per day**.
 | F | 43 × $2.00 | $86.00 |
 | **Total** | 4 × $183.50 + $80.00 + $86.00 | **$900.00** |
 
-**Same bill, vacant days paid by owner (B):** the 7 vacant days cost 7 × $2.00 = $14.00 for the owner. A, B, C, D each pay 40 × $2.00 + 7 × $2.00 + 43 × $2.00 = $180.00. E $80.00, F $86.00, owner $14.00. Total $900.00.
+**As shown on the breakdown PDF** (couples grouped, section 4.7):
+
+| Who | Calculation | Amount to pay |
+|---|---|---|
+| A and B (couple) | $183.50 + $183.50 | $367.00 |
+| C and D (couple) | $183.50 + $183.50 | $367.00 |
+| E | 40 × $2.00 | $80.00 |
+| F | 43 × $2.00 | $86.00 |
+| **Total** | | **$900.00** |
+
+**Same bill, vacant days paid by owner (B):** the 7 vacant days cost 7 × $2.00 = $14.00 for the owner. A, B, C, D each pay 40 × $2.00 + 7 × $2.00 + 43 × $2.00 = $180.00. E $80.00, F $86.00, owner $14.00. Total $900.00. On the PDF each couple shows one amount: $360.00.
 
 ### 4.6 Rounding
 
@@ -124,12 +134,15 @@ Every share comes with an explanation in plain words, built from the same number
 
 The breakdown shows every person's days and share, the segment table, the total, and the bill itself.
 
+**Couples are shown as one amount.** The calculation is always done per person (a couple counts as 2 people). On the breakdown and the PDF, the two partners appear as one line, "A and B (couple)", with one amount to pay: the sum of their two shares. Their individual amounts are not shown separately. Singles appear as before. Rounding (section 4.6) is applied to the amounts as shown, so the couple's amount and everyone else's still add up to the bill exactly.
+
 ## 5. Data (v1)
 
 ```
 Household   id, name, currency = "AUD"
 Room        id, household_id, name, weight (optional)
-Housemate   id, household_id, name, room_id, move_in, move_out (optional), weight (default 1)
+Housemate   id, household_id, name, room_id, move_in, move_out (optional), weight (default 1),
+            partner_id (optional, links a couple)
 Bill        id, household_id, type, provider, period_start, period_end, due_date,
             total_amount, source (upload | manual), file (optional)
 BillField   bill_id, field, extracted_value, confirmed_value, confirmed (bool)
