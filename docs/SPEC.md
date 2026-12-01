@@ -18,7 +18,7 @@ v1 does exactly that and nothing more. Everything else is in [Later phases](#7-l
 - One household: rooms and housemates with move-in and move-out dates.
 - Utility bills of any type (electricity, gas, internet, phone, and so on).
 - Bill entry by upload (PDF or photo) with automatic reading of dates and amount, confirmed by the owner. Manual entry too.
-- Day-by-day split, with the owner's weights or percentages, per-bill exclusions, and the owner's choice for vacant days.
+- Day-by-day split, with the owner's weights or percentages, and per-bill exclusions.
 - A clear breakdown of every share that the owner can share with housemates.
 - Currency AUD. Every amount is shown with 2 digits after the decimal point, rounded (for example `$183.50`, never `$184`).
 
@@ -31,7 +31,7 @@ v1 does exactly that and nothing more. Everything else is in [Later phases](#7-l
 | Bills | All bills, newest first. |
 | Add bill | Upload a PDF, take or pick a photo, or enter manually. |
 | Review bill | The bill image or PDF is sent to a cloud service to be read. Values read from it are tagged **Extracted** and highlighted. The owner confirms or corrects each one. Nothing is used until period start, period end and total are confirmed. |
-| Split setup | Pre-filled from the housemates' dates. The owner can untick people who don't pay this bill, adjust weights, or enter percentages or portions (and change them for any stretch), and choose how vacant days are handled. |
+| Split setup | Pre-filled from the housemates' dates. The owner can untick people who don't pay this bill, adjust weights, or enter percentages or portions (and change them for any stretch). |
 | Breakdown | Each person's share with the step-by-step calculation (section 4.7). Share button creates a PDF. |
 
 Flow: **Add bill → Review extracted values → Split setup → Breakdown → Share.**
@@ -84,15 +84,11 @@ With an equal split and no percentages, the same steps give Alex $400.00, Sam $4
 
 ### 4.3 Excluding someone from a bill
 
-The owner can exclude a person from a specific bill, for example someone who doesn't use the internet. They are left out of every day of that bill, as if they didn't live there for it. Example: 5 people live there the whole period, the internet bill is $100.00 and one person is excluded, so the other 4 pay $25.00 each. Excluding someone does not create vacant days.
+The owner can exclude a person from a specific bill, for example someone who doesn't use the internet. They are left out of every day of that bill, as if they didn't live there for it. Example: 5 people live there the whole period, the internet bill is $100.00 and one person is excluded, so the other 4 pay $25.00 each.
 
-### 4.4 Vacant days
+### 4.4 Empty rooms
 
-A vacant day is a day when a room has nobody in it. The owner chooses for each bill:
-
-- **A. Shared by those present** (default): that day's cost is split only among the people living there that day.
-- **B. Owner pays**: the vacant room's part of the day is charged to the owner.
-- **C. Assign manually**: the owner picks who pays the vacant part.
+The split is about **people, not rooms**. Each day's cost is shared only by the people living there that day. A room with nobody in it adds nobody and no weight, so an empty room's days are simply shared by those present. If the owner is the only person living there on some days, the owner pays those days. (Decided by Bishal, 2 Dec 2026; this replaces the earlier "owner pays" and "assign manually" options for vacant days.)
 
 ### 4.5 Worked example (real case, illustrative numbers)
 
@@ -108,7 +104,7 @@ A vacant day is a day when a room has nobody in it. The owner chooses for each b
 
 Daily cost = $900.00 ÷ 90 = **$10.00 per day**.
 
-**Couples as 2 people, vacant days shared by those present (A):**
+**Couples as 2 people; the empty room's 7 days are shared by the 4 people present:**
 
 | Days | People present | Each pays per day |
 |---|---|---|
@@ -132,8 +128,6 @@ Daily cost = $900.00 ÷ 90 = **$10.00 per day**.
 | E | 40 × $2.00 | $80.00 |
 | F | 43 × $2.00 | $86.00 |
 | **Total** | | **$900.00** |
-
-**Same bill, vacant days paid by owner (B):** the 7 vacant days cost 7 × $2.00 = $14.00 for the owner. A, B, C, D each pay 40 × $2.00 + 7 × $2.00 + 43 × $2.00 = $180.00. E $80.00, F $86.00, owner $14.00. Total $900.00. On the PDF each couple shows one amount: $360.00.
 
 ### 4.6 Rounding
 
@@ -164,8 +158,7 @@ Bill        id, household_id, type, provider, period_start, period_end, due_date
 BillField   bill_id, field, extracted_value, confirmed_value, confirmed (bool)
 Split       bill_id, method (weights | percentages | portions),
             values (per person, bill default), stretch_overrides (per stretch: values),
-            excluded (housemate ids),
-            vacant_handling (A | B | C, default A), vacant_assignee (for C)
+            excluded (housemate ids)
 Share       bill_id, housemate_id (or owner), days, amount (AUD, 2 dp), explanation
 ```
 
@@ -174,7 +167,7 @@ Share       bill_id, housemate_id (or owner), days, amount (AUD, 2 dp), explanat
 1. **Framework**: React Native with Expo (TypeScript), one codebase for iOS and Android. Chosen because it has mature tools for local storage, PDF creation and the share sheet.
 2. **Storage**: all data stays on the owner's phone (local database). No accounts or cloud backup in v1.
 3. **Owner**: lives there and is split like any other housemate.
-4. **Vacant days**: options A, B and C, with A (shared by those present) as the default.
+4. **Empty rooms**: no special handling. Each day is shared by the people living there that day (section 4.4).
 5. **Room weights**: a room's weight is split equally between the people in that room.
 6. **Exclusions**: in v1, per bill (section 4.3).
 7. **Rounding**: as in section 4.6.

@@ -24,7 +24,6 @@ export interface Housemate {
   isOwner?: boolean;
 }
 
-export type VacantHandling = 'A' | 'B' | 'C';
 export type SplitMethod = 'weights' | 'percentages' | 'portions';
 
 export interface SplitSettings {
@@ -38,9 +37,6 @@ export interface SplitSettings {
   stretchOverrides: Record<string, Record<Id, number>>;
   /** Housemates who don't pay this bill (spec 4.3). */
   excluded: Id[];
-  /** Spec 4.4: A shared by those present (default), B owner pays, C assign manually. */
-  vacantHandling: VacantHandling;
-  vacantAssignee?: Id;
 }
 
 export const DEFAULT_SPLIT: SplitSettings = {
@@ -48,7 +44,6 @@ export const DEFAULT_SPLIT: SplitSettings = {
   values: {},
   stretchOverrides: {},
   excluded: [],
-  vacantHandling: 'A',
 };
 
 /** The values the split uses from a bill (spec 3: only these three plus a label). */

@@ -24,15 +24,6 @@ export interface StretchPart {
   amount: Fraction;
 }
 
-export interface StretchVacancy {
-  roomIds: Id[];
-  /** Who pays the empty rooms' part (owner for B, chosen person for C). */
-  payerId: Id;
-  /** Weight the empty rooms count as in this stretch. */
-  weight: Fraction;
-  amount: Fraction;
-}
-
 export interface Stretch {
   /** Stable key used to store per-stretch overrides: 'start~end'. */
   key: string;
@@ -43,17 +34,14 @@ export interface Stretch {
   firstDay: number;
   lastDay: number;
   presentIds: Id[];
-  /** Rooms with nobody living in them during this stretch (spec 4.4). */
-  vacantRoomIds: Id[];
   /** Exact cost of this stretch in cents. */
   cost: Fraction;
   method: SplitMethod;
   /** Percentages/portions only: true when the owner changed this stretch. */
   isOverride: boolean;
   parts: StretchPart[];
-  /** Sum of all values in this stretch, including empty rooms that are charged. */
+  /** Sum of all values in this stretch. */
   totalValue: Fraction;
-  vacancy?: StretchVacancy;
 }
 
 export interface PersonShare {
@@ -61,10 +49,8 @@ export interface PersonShare {
   name: string;
   /** Days this person lived there during the bill and was not excluded. */
   daysPresent: number;
-  /** Exact share in cents, including any empty-room charge. */
+  /** Exact share in cents. */
   exact: Fraction;
-  /** Part of `exact` that is an empty-room charge (B or C). */
-  vacantExact: Fraction;
 }
 
 export interface BreakdownLine {
@@ -91,7 +77,6 @@ export interface SplitOk {
   lines: BreakdownLine[];
   roundingAdjusted: boolean;
   excludedIds: Id[];
-  vacantHandling: SplitSettings['vacantHandling'];
   /** Stored stretch overrides that no longer match a stretch (dates changed). */
   staleOverrideKeys: string[];
 }
@@ -112,40 +97,51 @@ export function housematesInPeriod(housemates: Housemate[], start: ISODate, end:
   return housemates.filter((h) => h.moveIn <= end && (!h.moveOut || h.moveOut >= start));
 }
 
-function vacantRoomWeight(room: Room): Fraction {
-  // An empty room counts as one person, or as its room weight if one is set.
-  return room.weight != null ? Fraction.of(room.weight) : Fraction.ONE;
-}
-
 interface DayInfo {
   day: ISODate;
   present: Housemate[];
-  vacantRooms: Room[];
 }
 
 /** Break the bill period into stretches where the same people are present. */
 function buildDayGroups(input: SplitInput): DayInfo[][] {
-  const { bill, rooms, housemates, split } = input;
+  const { bill, housemates, split } = input;
   const excluded = new Set(split.excluded);
   const groups: DayInfo[][] = [];
   let lastSig = '';
   const n = daysInclusive(bill.periodStart, bill.periodEnd);
   for (let i = 0; i < n; i++) {
     const day = addDays(bill.periodStart, i);
-    const living = housemates.filter((h) => livesOn(h, day));
-    // Vacancy is about rooms, so it is decided before exclusions:
-    // excluding someone does not create vacant days (spec 4.3).
-    const occupied = new Set(living.map((h) => h.roomId));
-    const vacantRooms = rooms.filter((r) => !occupied.has(r.id));
-    const present = living.filter((h) => !excluded.has(h.id));
-    const sig = present.map((h) => h.id).join(',') + '|' + vacantRooms.map((r) => r.id).join(',');
+    // Only the people living there that day pay for it. Empty rooms add nobody (spec 4.4).
+    const present = housemates.filter((h) => livesOn(h, day) && !excluded.has(h.id));
+    const sig = present.map((h) => h.id).join(',');
     if (sig !== lastSig || groups.length === 0) {
       groups.push([]);
       lastSig = sig;
     }
-    groups[groups.length - 1].push({ day, present, vacantRooms });
+    groups[groups.length - 1].push({ day, present });
   }
   return groups;
+}
+
+export interface StretchOutline {
+  key: string;
+  start: ISODate;
+  end: ISODate;
+  days: number;
+  presentIds: Id[];
+}
+
+/** The bill period's stretches (who is present when), without any money. For the split setup screen. */
+export function listStretches(input: SplitInput): StretchOutline[] {
+  const { bill } = input;
+  if (!isValidISODate(bill.periodStart) || !isValidISODate(bill.periodEnd) || bill.periodEnd < bill.periodStart) return [];
+  return buildDayGroups(input).map((g) => ({
+    key: `${g[0].day}~${g[g.length - 1].day}`,
+    start: g[0].day,
+    end: g[g.length - 1].day,
+    days: g.length,
+    presentIds: g[0].present.map((h) => h.id),
+  }));
 }
 
 /** Weight of a present person under the weights method (spec 4.2, 6.5). */
@@ -170,15 +166,6 @@ function validate(input: SplitInput): string[] {
   if (!Number.isInteger(bill.totalCents) || bill.totalCents <= 0) errors.push('Total amount must be more than $0.00.');
   for (const h of housemates) {
     if (h.moveOut && h.moveOut < h.moveIn) errors.push(`${h.name}: move-out date is before move-in date.`);
-  }
-  const owner = housemates.find((h) => h.isOwner);
-  if (split.vacantHandling === 'B' && split.method === 'weights' && !owner) {
-    errors.push('Empty rooms are set to "Owner pays", but no housemate is marked as the owner.');
-  }
-  if (split.vacantHandling === 'C' && split.method === 'weights') {
-    if (!split.vacantAssignee || !housemates.some((h) => h.id === split.vacantAssignee)) {
-      errors.push('Empty rooms are set to "Assign manually", but nobody is chosen to pay them.');
-    }
   }
   for (const [id, v] of Object.entries(split.values)) {
     if (!Number.isFinite(v) || v < 0) {
@@ -212,9 +199,6 @@ export function calculateSplit(input: SplitInput): SplitResult {
   const days = daysInclusive(bill.periodStart, bill.periodEnd);
   const total = new Fraction(BigInt(bill.totalCents));
   const dailyCost = total.div(days);
-  const owner = housemates.find((h) => h.isOwner);
-  const usesVacancy = method === 'weights' && split.vacantHandling !== 'A';
-  const vacantPayerId = split.vacantHandling === 'B' ? owner?.id : split.vacantAssignee;
 
   const stretches: Stretch[] = [];
   const startDayNo = dayNumber(bill.periodStart);
@@ -245,16 +229,12 @@ export function calculateSplit(input: SplitInput): SplitResult {
       }
     }
 
-    const vacantRooms = first.vacantRooms;
-    const vacantWeight =
-      usesVacancy && vacantRooms.length ? Fraction.sum(vacantRooms.map(vacantRoomWeight)) : Fraction.ZERO;
-    const presentWeight = Fraction.sum(values.map((v) => v.value));
-    const totalValue = presentWeight.add(vacantWeight);
+    const totalValue = Fraction.sum(values.map((v) => v.value));
 
     if (totalValue.isZero()) {
       errors.push(
         present.length === 0
-          ? `${range}: nobody lives there (or everyone is excluded), so nobody can pay those days. Choose "Owner pays" or "Assign manually" for empty rooms, or check the dates.`
+          ? `${range}: nobody paying this bill lived there on these days, so nobody can be charged for them. Check the move-in and move-out dates, the bill period, and who is excluded.`
           : `${range}: everyone present has a weight, percentage or portion of 0.`,
       );
       continue;
@@ -274,21 +254,11 @@ export function calculateSplit(input: SplitInput): SplitResult {
       firstDay: dayNumber(first.day) - startDayNo + 1,
       lastDay: dayNumber(last.day) - startDayNo + 1,
       presentIds: present.map((h) => h.id),
-      vacantRoomIds: vacantRooms.map((r) => r.id),
       cost,
       method,
       isOverride,
       parts,
       totalValue,
-      vacancy:
-        vacantWeight.isZero() || !vacantPayerId
-          ? undefined
-          : {
-              roomIds: vacantRooms.map((r) => r.id),
-              payerId: vacantPayerId,
-              weight: vacantWeight,
-              amount: cost.mul(vacantWeight).div(totalValue),
-            },
     });
   }
   if (errors.length) return { ok: false, errors };
@@ -300,14 +270,14 @@ export function calculateSplit(input: SplitInput): SplitResult {
     let p = byId.get(id);
     if (!p) {
       const h = housemates.find((x) => x.id === id)!;
-      p = { id, name: h.name, daysPresent: 0, exact: Fraction.ZERO, vacantExact: Fraction.ZERO };
+      p = { id, name: h.name, daysPresent: 0, exact: Fraction.ZERO };
       byId.set(id, p);
     }
     return p;
   };
   // Keep the household's order of housemates.
   for (const h of housemates) {
-    if (stretches.some((s) => s.presentIds.includes(h.id) || s.vacancy?.payerId === h.id)) {
+    if (stretches.some((s) => s.presentIds.includes(h.id))) {
       people.push(ensure(h.id));
     }
   }
@@ -316,11 +286,6 @@ export function calculateSplit(input: SplitInput): SplitResult {
       const p = ensure(part.id);
       p.daysPresent += s.days;
       p.exact = p.exact.add(part.amount);
-    }
-    if (s.vacancy) {
-      const p = ensure(s.vacancy.payerId);
-      p.exact = p.exact.add(s.vacancy.amount);
-      p.vacantExact = p.vacantExact.add(s.vacancy.amount);
     }
   }
 
@@ -341,7 +306,6 @@ export function calculateSplit(input: SplitInput): SplitResult {
     excludedIds: split.excluded.filter((id) =>
       housematesInPeriod(housemates, bill.periodStart, bill.periodEnd).some((h) => h.id === id),
     ),
-    vacantHandling: usesVacancy ? split.vacantHandling : 'A',
     staleOverrideKeys,
   };
 }

@@ -1,3 +1,4 @@
+import { describe, expect, test } from '@jest/globals';
 import { explainLine } from '../explain';
 import { Fraction } from '../fraction';
 import { formatCents, parseAmountToCents } from '../money';
@@ -46,7 +47,7 @@ describe('spec 4.5 worked example: 3-bedroom flat, 5 people, $900.00 for 90 days
     expect(r.dailyCost.cmp(1000)).toBe(0);
   });
 
-  test('A: vacant days shared by those present (default)', () => {
+  test('the 7 empty-room days are shared by the 4 people present', () => {
     const r = ok(calculateSplit({ bill, rooms, housemates: base, split: split() }));
     expect(r.stretches.map((s) => [s.start, s.end, s.days, s.presentIds.length])).toEqual([
       ['2026-01-01', '2026-02-09', 40, 5],
@@ -68,7 +69,7 @@ describe('spec 4.5 worked example: 3-bedroom flat, 5 people, $900.00 for 90 days
   test("explanation for F matches spec 4.7", () => {
     const r = ok(calculateSplit({ bill, rooms, housemates: base, split: split() }));
     const f = r.lines.find((l) => l.label === 'F')!;
-    const e = explainLine(r, f, base, rooms);
+    const e = explainLine(r, f, base);
     expect(e.text).toEqual([
       'Electricity, 1 Jan to 31 Mar 2026 (90 days), $900.00.',
       'Daily cost: $900.00 ÷ 90 days = $10.00.',
@@ -81,54 +82,15 @@ describe('spec 4.5 worked example: 3-bedroom flat, 5 people, $900.00 for 90 days
   test('calculation column matches the spec table', () => {
     const r = ok(calculateSplit({ bill, rooms, housemates: base, split: split() }));
     const ab = r.lines.find((l) => l.label === 'A and B (couple)')!;
-    expect(explainLine(r, ab, base, rooms).calc).toBe('$183.50 + $183.50');
+    expect(explainLine(r, ab, base).calc).toBe('$183.50 + $183.50');
     const e = r.lines.find((l) => l.label === 'E')!;
-    expect(explainLine(r, e, base, rooms).calc).toBe('40 × $2.00');
+    expect(explainLine(r, e, base).calc).toBe('40 × $2.00');
     // Per person (not shown for couples on the PDF, but used in the explanation).
-    const text = explainLine(r, ab, base, rooms).text.join('\n');
+    const text = explainLine(r, ab, base).text.join('\n');
     expect(text).toContain("A's share: 40 × $2.00 + 7 × $2.50 + 43 × $2.00 = $183.50.");
     expect(text).toContain('Together: $183.50 + $183.50 = $367.00.');
   });
 
-  test('B: vacant days paid by the owner ($14.00), owner outside the example group', () => {
-    // The spec example lists the owner separately. Model the owner as a housemate
-    // in their own room who is excluded from this bill, so only the empty-room
-    // charge lands on them.
-    const owner: Housemate = { id: 'o', name: 'Owner', roomId: 'r4', moveIn: '2025-01-01', weight: 1, isOwner: true };
-    const rooms4 = [...rooms, { id: 'r4', name: 'Owner room' }];
-    const r = ok(
-      calculateSplit({
-        bill,
-        rooms: rooms4,
-        housemates: [...base, owner],
-        split: split({ vacantHandling: 'B', excluded: ['o'] }),
-      }),
-    );
-    expect(personCents(r)).toEqual({ A: 18000, B: 18000, C: 18000, D: 18000, E: 8000, F: 8600, Owner: 1400 });
-    expect(lineCents(r)).toEqual({
-      'A and B (couple)': 36000,
-      'C and D (couple)': 36000,
-      E: 8000,
-      F: 8600,
-      Owner: 1400,
-    });
-    const o = r.lines.find((l) => l.label === 'Owner')!;
-    expect(explainLine(r, o, [...base, owner], rooms4).calc).toBe('7 × $2.00 (empty room)');
-  });
-
-  test('B: owner who lives there (A) pays their share plus the empty room', () => {
-    const hs = base.map((h) => (h.id === 'a' ? { ...h, isOwner: true } : h));
-    const r = ok(calculateSplit({ bill, rooms, housemates: hs, split: split({ vacantHandling: 'B' }) }));
-    expect(personCents(r)).toEqual({ A: 19400, B: 18000, C: 18000, D: 18000, E: 8000, F: 8600 });
-    expect(lineCents(r)['A and B (couple)']).toBe(37400);
-  });
-
-  test('C: vacant days assigned manually', () => {
-    const r = ok(
-      calculateSplit({ bill, rooms, housemates: base, split: split({ vacantHandling: 'C', vacantAssignee: 'f' }) }),
-    );
-    expect(personCents(r)).toEqual({ A: 18000, B: 18000, C: 18000, D: 18000, E: 8000, F: 10000 });
-  });
 });
 
 describe('spec 4.2 percentages: $900.00 for 90 days, Jo arrives on day 61', () => {
@@ -236,11 +198,6 @@ describe('spec 4.3 excluding someone from a bill', () => {
     expect(r.excludedIds).toEqual(['5']);
   });
 
-  test('excluding someone does not create vacant days (owner pays nothing extra under B)', () => {
-    const r = ok(calculateSplit({ bill, rooms, housemates: hs, split: split({ excluded: ['5'], vacantHandling: 'B' }) }));
-    expect(lineCents(r)).toEqual({ P1: 2500, P2: 2500, P3: 2500, P4: 2500 });
-    expect(r.stretches.every((s) => s.vacantRoomIds.length === 0)).toBe(true);
-  });
 });
 
 describe('weights', () => {
@@ -341,10 +298,6 @@ describe('errors', () => {
     expect(r.ok).toBe(false);
   });
 
-  test('but the owner can pay them (B)', () => {
-    const r = ok(calculateSplit({ bill, rooms, housemates: hs, split: split({ vacantHandling: 'B' }) }));
-    expect(lineCents(r)).toEqual({ One: 3100 });
-  });
 
   test('period end before start', () => {
     const r = calculateSplit({ bill: { ...bill, periodEnd: '2025-12-01' }, rooms, housemates: hs, split: split() });
