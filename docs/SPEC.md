@@ -1,0 +1,213 @@
+# BillSplit spec (draft for review)
+
+Status: draft. No app code until this is reviewed.
+Anything marked **Proposed** is a suggestion that needs your OK. Anything unclear is listed in [Open questions](#8-open-questions).
+
+## 1. Scope
+
+- One mobile app for iOS and Android, built from a single cross-platform codebase.
+- Two roles:
+  - **Owner**: sets up the household, adds bills, chooses how each bill is split, tracks payments.
+  - **Housemate**: logs in and sees only their own shares and payments.
+- One household per owner profile (a house, flat or apartment).
+- Bills are utility bills of any type (electricity, gas, internet, phone, and so on).
+- Currency is AUD. Every amount is shown with 2 digits after the decimal point, rounded (for example `$183.50`, never `$184`).
+
+## 2. Screens and flows
+
+### Owner
+
+| Screen | What it does |
+|---|---|
+| Sign up / log in | Create the owner account. |
+| Household setup | Household name, rooms. Optional room rent per room. |
+| Housemates | Add, edit, remove. Name, room, move-in date, move-out date (optional), weight, couple link. Invite to log in. |
+| Bills list | All bills, newest first, with status (draft, shared, partly paid, settled). |
+| Add bill | Choose: upload PDF, take or pick a photo, or enter manually. |
+| Review bill | Extracted fields shown with an "Extracted" tag. Owner edits or confirms each field. Nothing is used until confirmed. |
+| Split setup | Pick who is included, split method, couple counting, vacant-day handling, weights. Defaults are pre-filled. |
+| Split preview | Each person's share plus the step-by-step calculation. Owner can go back and change rules. Then publish. |
+| Bill detail | Shares, payment status per person, calculation, original bill file. |
+| Payments | Money not yet received, grouped by person. Record full or partial payment. |
+| Settings | Room rent visibility toggle, reminder settings. |
+
+Main owner flow: **Add bill → Review extracted fields → Split setup → Split preview → Publish → Track payments.**
+
+### Housemate
+
+| Screen | What it does |
+|---|---|
+| Accept invite / log in | Join the household the owner invited them to. |
+| My shares | Their own shares only, with paid, partly paid or unpaid status. |
+| Share detail | Their amount, the bill period, their days counted, and the calculation for their share. |
+
+Housemates never see other people's amounts. What else they see is an open question (see Q4).
+
+## 3. Data model
+
+```
+Household     id, name, owner_id, currency = "AUD", room_rent_visible (default false)
+Room          id, household_id, name, rent (optional, AUD), weight (optional)
+Housemate     id, household_id, user_id (after invite accepted), name, room_id,
+              move_in (date), move_out (date, optional), weight (default 1),
+              couple_id (optional, links two housemates)
+Bill          id, household_id, type (electricity | gas | internet | phone | other),
+              provider, period_start, period_end, due_date, total_amount,
+              type_fields (see below), source (upload | manual), file (optional),
+              status (draft | shared | partly_paid | settled)
+ExtractedField  bill_id, field_name, extracted_value, confirmed_value,
+                confirmed (bool), confirmed_by, confirmed_at
+SplitRule     bill_id, method (by_days | equal | percentages | portions),
+              couple_mode (two_people | one_unit), use_room_weights (bool),
+              excluded_ids [housemate], vacant_handling (see 4.4),
+              owner_pays (amount or percent, optional), custom_values (per person)
+Share         bill_id, housemate_id (or owner), days_counted, amount (AUD, 2 dp),
+              explanation (text and numbers shown to users)
+Payment       share_id, amount, paid_on, recorded_by, note
+              -> Share status: unpaid | partial | paid (derived from payments)
+Reminder      share_id, next_send_at, sent_count
+```
+
+The **bill period** is `period_start` to `period_end`, both days included.
+
+**Type-specific fields (Proposed starting list):**
+- Electricity: usage (kWh), supply charge, meter reads.
+- Gas: usage (MJ), supply charge.
+- Internet: plan name.
+- Phone: number, plan name.
+
+These are stored for reference. The split uses only `period_start`, `period_end` and `total_amount` unless you decide otherwise (see Q2).
+
+## 4. Split rules
+
+### 4.1 Day-by-day proration (default)
+
+1. Daily cost = total amount ÷ number of days in the bill period.
+2. For each day, find who lived there (move-in ≤ day, and no move-out or move-out ≥ day), minus anyone excluded.
+3. Split that day's cost among them by weight: `person's part = daily cost × person weight ÷ sum of weights present that day`.
+4. A person's share = sum of their daily parts.
+5. Round each share to cents only at the end.
+
+### 4.2 Couples
+
+- Default: a couple counts as **2 people** (weight 1 each).
+- The owner can switch a couple to **1 unit** for a given calculation. The unit gets one weight and one share.
+
+### 4.3 Weights, exclusions, owner share, fixed splits
+
+- **Weights**: the owner sets a weight per person or per room (default 1). Used in step 3 above.
+- **Exclusions**: an excluded person gets weight 0 for that bill only.
+- **Owner pays a share**: the owner can take a fixed amount or percentage first. The rest is split by the chosen method.
+- **Equal / percentages / portions**: the owner can skip proration and enter an equal split, percentages (must total 100%) or portions (for example 2:1:1). How these combine with move-in and move-out dates is Q3.
+
+### 4.4 Vacant days
+
+A vacant day is a day when a room or bed has nobody in it. The owner chooses for each bill:
+
+- **A. Shared by those present** (default): that day's cost is split only among the people living there that day.
+- **B. Owner pays**: the vacant person's part of the day is charged to the owner.
+- **C. Assign manually**: the owner picks who pays the vacant part.
+
+### 4.5 Rounding (Proposed)
+
+Work in exact amounts, round each share to the nearest cent at the end. If the rounded shares don't add up to the bill total, the leftover cent(s) go to the share(s) with the largest dropped fraction, so shares always add up to the bill exactly. The explanation says when this happened.
+
+### 4.6 Worked example (real case, illustrative numbers)
+
+3-bedroom flat, 5 people. Quarterly electricity bill, **1 Jan to 31 Mar 2026 (90 days), $900.00**. The amount is made up for the example.
+
+| Room | People | Dates |
+|---|---|---|
+| Room 1 | Couple: A and B | whole period |
+| Room 2 | Couple: C and D | whole period |
+| Room 3 | E | 1 Jan to 9 Feb (40 days) |
+| Room 3 | vacant | 10 Feb to 16 Feb (7 days) |
+| Room 3 | F | 17 Feb to 31 Mar (43 days) |
+
+Daily cost = $900.00 ÷ 90 = **$10.00 per day**.
+
+**Couples as 2 people, vacant days shared by those present (A):**
+
+| Days | People present | Each pays per day |
+|---|---|---|
+| 1 Jan to 9 Feb (40) | A, B, C, D, E | $10.00 ÷ 5 = $2.00 |
+| 10 Feb to 16 Feb (7) | A, B, C, D | $10.00 ÷ 4 = $2.50 |
+| 17 Feb to 31 Mar (43) | A, B, C, D, F | $10.00 ÷ 5 = $2.00 |
+
+| Person | Calculation | Share |
+|---|---|---|
+| A, B, C, D (each) | 40 × $2.00 + 7 × $2.50 + 43 × $2.00 | $183.50 |
+| E | 40 × $2.00 | $80.00 |
+| F | 43 × $2.00 | $86.00 |
+| **Total** | 4 × $183.50 + $80.00 + $86.00 | **$900.00** |
+
+**Same bill, vacant days paid by owner (B):** the 7 vacant days cost 7 × $2.00 = $14.00 for the owner. A, B, C, D each pay 40 × $2.00 + 7 × $2.00 + 43 × $2.00 = $180.00. E $80.00, F $86.00, owner $14.00. Total $900.00.
+
+**Same bill, couples as 1 unit, vacant days shared (A):**
+
+| Days | Units present | Each unit pays per day |
+|---|---|---|
+| 1 Jan to 9 Feb (40) | AB, CD, E | $10.00 ÷ 3 = $3.3333… |
+| 10 Feb to 16 Feb (7) | AB, CD | $10.00 ÷ 2 = $5.00 |
+| 17 Feb to 31 Mar (43) | AB, CD, F | $10.00 ÷ 3 = $3.3333… |
+
+| Unit | Calculation | Share |
+|---|---|---|
+| AB, CD (each) | 83 × $3.3333… + 7 × $5.00 = $311.6667 | $311.67 |
+| E | 40 × $3.3333… = $133.3333 | $133.33 |
+| F | 43 × $3.3333… = $143.3333 | $143.33 |
+| **Total** | | **$900.00** |
+
+### 4.7 Showing the calculation
+
+Every share comes with an explanation in plain words, built from the same numbers the app used. For F in the first case:
+
+> Electricity, 1 Jan to 31 Mar 2026 (90 days), $900.00.
+> Daily cost: $900.00 ÷ 90 days = $10.00.
+> You lived here 43 of those days (17 Feb to 31 Mar). On each of those days the cost was split between 5 people: $10.00 ÷ 5 = $2.00.
+> Your share: 43 × $2.00 = **$86.00**.
+
+The owner sees the full breakdown for everyone. A housemate sees only their own (see Q4 for what detail is shown).
+
+## 5. Privacy
+
+- Housemates see only their own shares, payments and explanations.
+- Room rent is hidden from housemates by default. The owner can turn on "Show room rent to housemates" in Settings.
+- Other housemates' amounts, rent and payment status are never shown to a housemate.
+
+## 6. Bill upload and extraction
+
+- Inputs: PDF, photo from camera, image from gallery, or manual entry.
+- The app automatically reads: bill type, provider, period start, period end, due date, total amount, plus type-specific fields where it can.
+- Every value read automatically is tagged **Extracted** and highlighted until the owner confirms or corrects it. A bill can't be split until the period dates and total are confirmed.
+- If a field can't be read, it is left empty and marked for manual entry.
+- The original file is kept with the bill so anyone checking can compare.
+- Manual entry uses the same form with no Extracted tags.
+
+## 7. Payment tracking and reminders
+
+- Each share is **unpaid**, **partial** or **paid**, based on the payments recorded against it.
+- The owner records a payment with amount and date. Several partial payments add up until the share is paid.
+- The owner sees "money not yet received" per person and in total.
+- The owner gets reminders for shares not fully paid.
+
+## 8. Open questions
+
+1. **Tech stack**: any preference for the cross-platform framework (for example React Native or Flutter) and where data is stored? Not decided.
+2. **Fixed vs usage charges**: should the whole bill be prorated by days, or should supply (fixed daily) charges and usage charges be handled differently?
+3. **Equal / percentages / portions with move dates**: if someone moves out mid-period, should a percentage split be applied as-is, or prorated by days too?
+4. **What a housemate's explanation shows**: may it show how many people shared each day (e.g. "split between 5 people"), or names, or neither? Showing counts helps trust; names reveal more.
+5. **Couple as 1 unit**: how is the unit's share billed: to one person, or split between the two? Who records their payment?
+6. **Is the owner a housemate?** Does the owner live there and take part in splits like everyone else, or only when "owner pays a share" is set?
+7. **Vacant-day options**: are A, B and C (section 4.4) the right choices? Should the default be A?
+8. **Weights by room**: when a room has a weight, how is it divided between people in that room (equally, or by person weight)?
+9. **Room rent**: is rent itself split or tracked in the app, or is it stored only for reference?
+10. **Payments by housemates**: can a housemate mark their own share as paid (owner confirms), or does only the owner record payments?
+11. **Reminders**: do housemates also get reminders? How often, and starting when (due date, or days after sharing)?
+12. **Payment method**: just record "paid", or support bank transfer details / PayID for convenience?
+13. **Rounding leftover cents**: OK with the approach in 4.5?
+14. **Extraction privacy**: is it OK to send bill images to a cloud service for reading, or must it happen on the phone?
+15. **Invites**: how should housemates be invited (link, email, phone number)?
+16. **More than one household**: can one owner manage several homes, or is it strictly one?
+17. **Bill types**: is the type-specific field list in section 3 right? Any others (water, council)?
+18. **GST**: should GST on the bill be shown separately, or just the total?
