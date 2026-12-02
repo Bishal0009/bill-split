@@ -41,7 +41,8 @@
           "photosPermission": "BillSplit uses your photos to read a bill you choose.",
           "cameraPermission": "BillSplit uses the camera to photograph a bill."
         }
-      ]
+      ],
+      "expo-asset"
     ]
   }
 }
