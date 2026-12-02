@@ -3,9 +3,9 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 
-import { formatDate } from '../core/dates';
-import { useStore } from '../state/store';
-import { Badge, Body, Button, Card, Field, Input, Muted, Row, Screen, Title } from '../ui/kit';
+import { formatDate } from '../../core/dates';
+import { useStore } from '../../state/store';
+import { Badge, Body, Button, Card, Field, Input, Muted, Row, Screen, Title } from '../../ui/kit';
 
 export default function HouseholdScreen() {
   const { state, setHousehold } = useStore();
@@ -21,7 +21,7 @@ export default function HouseholdScreen() {
   const roomName = (id: string) => state.rooms.find((r) => r.id === id)?.name ?? 'No room';
 
   return (
-    <Screen>
+    <Screen inTabs>
       <Card>
         <Field label="Household name">
           <Input value={name} onChangeText={setName} onBlur={saveName} placeholder="e.g. Smith St flat" />

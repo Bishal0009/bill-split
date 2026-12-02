@@ -42,7 +42,8 @@
           "cameraPermission": "BillSplit uses the camera to photograph a bill."
         }
       ],
-      "expo-asset"
+      "expo-asset",
+      "expo-font"
     ]
   }
 }

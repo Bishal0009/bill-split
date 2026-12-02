@@ -1,5 +1,6 @@
 /** Small set of shared UI pieces so every screen looks the same. */
-import { type ReactNode } from 'react';
+import { HeaderHeightContext } from 'expo-router/react-navigation';
+import { useContext, type ReactNode } from 'react';
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
@@ -13,6 +14,7 @@ import {
   type TextInputProps,
   type ViewStyle,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 
 export const colors = {
@@ -29,13 +31,29 @@ export const colors = {
   ok: '#1a7f37',
 };
 
-export function Screen({ children, footer }: { children: ReactNode; footer?: ReactNode }) {
+/**
+ * A scrolling screen with an optional footer pinned to the bottom.
+ * `inTabs`: the screen sits above the tab bar, which already clears the home indicator.
+ */
+export function Screen({ children, footer, inTabs }: { children: ReactNode; footer?: ReactNode; inTabs?: boolean }) {
+  const insets = useSafeAreaInsets();
+  const bottom = inTabs ? 0 : insets.bottom;
+  const headerHeight = useContext(HeaderHeightContext) ?? 0;
   return (
-    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: colors.bg }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <ScrollView contentContainerStyle={styles.screen} keyboardShouldPersistTaps="handled">
+    <KeyboardAvoidingView
+      style={{ flex: 1, backgroundColor: colors.bg }}
+      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      keyboardVerticalOffset={headerHeight}
+    >
+      <ScrollView
+        style={{ flex: 1 }}
+        contentContainerStyle={[styles.screen, !footer && { paddingBottom: 40 + bottom }]}
+        keyboardShouldPersistTaps="handled"
+        contentInsetAdjustmentBehavior="never"
+      >
         {children}
       </ScrollView>
-      {footer ? <View style={styles.footer}>{footer}</View> : null}
+      {footer ? <View style={[styles.footer, { paddingBottom: 16 + bottom }]}>{footer}</View> : null}
     </KeyboardAvoidingView>
   );
 }

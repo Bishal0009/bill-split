@@ -1,12 +1,12 @@
 /** Bills: all bills, newest first (spec 3). */
-import { router, Stack } from 'expo-router';
-import { Pressable, Text, View } from 'react-native';
+import { router } from 'expo-router';
+import { Pressable, View } from 'react-native';
 
-import { formatRange } from '../core/dates';
-import { formatCents } from '../core/money';
-import { billIsReady, type Bill } from '../state/model';
-import { useStore } from '../state/store';
-import { Badge, Body, Button, Card, colors, Muted, Row, Screen, Title } from '../ui/kit';
+import { formatRange } from '../../core/dates';
+import { formatCents } from '../../core/money';
+import { billIsReady, type Bill } from '../../state/model';
+import { useStore } from '../../state/store';
+import { Badge, Body, Button, Card, Muted, Row, Screen, Title } from '../../ui/kit';
 
 function sortKey(b: Bill) {
   return b.periodEnd ?? b.createdAt.slice(0, 10);
@@ -19,21 +19,7 @@ export default function BillsScreen() {
 
   return (
     <>
-      <Stack.Screen
-        options={{
-          headerRight: () => (
-            <Row>
-              <Pressable onPress={() => router.push('/household')} hitSlop={8}>
-                <Text style={{ color: colors.primary, fontSize: 16 }}>Household</Text>
-              </Pressable>
-              <Pressable onPress={() => router.push('/settings')} hitSlop={8} style={{ marginLeft: 12 }}>
-                <Text style={{ color: colors.primary, fontSize: 16 }}>Settings</Text>
-              </Pressable>
-            </Row>
-          ),
-        }}
-      />
-      <Screen footer={setUp ? <Button title="Add bill" onPress={() => router.push('/bill/new')} /> : undefined}>
+      <Screen inTabs footer={setUp ? <Button title="Add bill" onPress={() => router.push('/bill/new')} /> : undefined}>
         {!setUp ? (
           <Card>
             <Title>Welcome to BillSplit</Title>

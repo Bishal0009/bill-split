@@ -12,12 +12,14 @@ export default function RootLayout() {
         screenOptions={{
           headerTintColor: colors.primary,
           headerTitleStyle: { color: colors.text },
+          // A solid header, so screen content never slides underneath it.
+          headerTransparent: false,
+          headerStyle: { backgroundColor: colors.card },
+          headerBackButtonDisplayMode: 'minimal',
           contentStyle: { backgroundColor: colors.bg },
         }}
       >
-        <Stack.Screen name="index" options={{ title: 'Bills' }} />
-        <Stack.Screen name="household" options={{ title: 'Household' }} />
-        <Stack.Screen name="settings" options={{ title: 'Settings' }} />
+        <Stack.Screen name="(tabs)" options={{ headerShown: false, title: 'Back' }} />
         <Stack.Screen name="room/[id]" options={{ title: 'Room' }} />
         <Stack.Screen name="housemate/[id]" options={{ title: 'Housemate' }} />
         <Stack.Screen name="bill/new" options={{ title: 'Add bill' }} />

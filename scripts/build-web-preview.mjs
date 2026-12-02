@@ -16,7 +16,7 @@ if (bundles.length !== 1) throw new Error(`Expected one web bundle, found ${bund
 let js = readFileSync(join(jsDir, bundles[0]), 'utf8');
 
 // Inline image assets as data URIs: the preview can't load files by absolute path.
-const mime = { '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.xml': 'image/svg+xml' };
+const mime = { '.ttf': 'font/ttf', '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.xml': 'image/svg+xml' };
 js = js.replace(/"(\/assets\/[^"]+)"/g, (m, p) => {
   try {
     const data = readFileSync(join(dir, p.replace(/^\//, ''))).toString('base64');

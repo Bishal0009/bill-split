@@ -1,8 +1,8 @@
 /** Settings: the API key used to read bills automatically. */
 import { useEffect, useState } from 'react';
 
-import { getApiKey, setApiKey } from '../services/settings';
-import { Body, Button, Card, Field, Input, Muted, Screen, Title } from '../ui/kit';
+import { getApiKey, setApiKey } from '../../services/settings';
+import { Body, Button, Card, Field, Input, Muted, Screen, Title } from '../../ui/kit';
 
 export default function SettingsScreen() {
   const [key, setKey] = useState('');
@@ -13,7 +13,7 @@ export default function SettingsScreen() {
   }, []);
 
   return (
-    <Screen>
+    <Screen inTabs>
       <Card>
         <Title>Bill reading</Title>
         <Body>
