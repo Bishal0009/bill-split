@@ -1,6 +1,6 @@
 /** HTML of the shareable breakdown (spec 3 "Sharing the breakdown", 4.7). Pure, so it can be tested. */
 import { formatRange, formatShortRange } from '../core/dates';
-import { billHeadline, dailyCostLine, explainLine, stretchSplitLabel } from '../core/explain';
+import { billHeadline, dailyCostLine, explainLine, stretchAmounts, stretchPresent, stretchSplitLabel } from '../core/explain';
 import { formatCents } from '../core/money';
 import { money, type SplitOk } from '../core/split';
 import type { Housemate, Room } from '../core/types';
@@ -27,8 +27,8 @@ export function breakdownHtml(i: BreakdownHtmlInput): string {
 
   const stretchRows = r.stretches
     .map((s) => {
-      const present = s.presentIds.map((id) => names.get(id)).join(', ') || 'nobody';
-      const each = s.parts.map((p) => `${esc(names.get(p.id) ?? '')} ${money(p.amount)}`);
+      const present = stretchPresent(r, s, names);
+      const each = stretchAmounts(r, s).map((a) => `${esc(a.label)} ${money(a.amount)}`);
       return `<tr><td>${esc(formatShortRange(s.start, s.end))}<br><small>${s.days} days</small></td><td>${esc(present)}</td><td>${money(s.cost)}</td><td>${esc(stretchSplitLabel(s, names))}</td><td>${each.join('<br>')}</td></tr>`;
     })
     .join('');

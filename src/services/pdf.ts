@@ -36,10 +36,13 @@ export async function shareBreakdownPdf(opts: {
   });
   const printed = await Print.printToFileAsync({ html });
 
-  const safe = `${opts.result.bill.type} ${opts.result.bill.periodStart} to ${opts.result.bill.periodEnd}`.replace(/[^\w\- ]+/g, '');
-  const out = new File(Paths.cache, `${safe} breakdown.pdf`);
+  // A plain file name (letters, digits, dashes): iOS refused to share a file whose name had spaces.
+  const slug = (t: string) => t.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+  const name = `${slug(opts.result.bill.type) || 'bill'}-${opts.result.bill.periodStart}-to-${opts.result.bill.periodEnd}-breakdown.pdf`;
+  const out = new File(Paths.cache, name);
   if (out.exists) out.delete();
 
+  let bytes: Uint8Array;
   if (pdfBill) {
     // Append the original bill's pages after the breakdown.
     const doc = await PDFDocument.load(await readBytes(printed.uri));
@@ -50,14 +53,19 @@ export async function shareBreakdownPdf(opts: {
     } catch (e) {
       console.warn('Could not attach the original bill PDF', e);
     }
-    out.write(await doc.save());
+    bytes = await doc.save();
   } else {
-    new File(printed.uri).copySync(out);
+    bytes = await readBytes(printed.uri);
   }
+  out.create();
+  out.write(bytes);
 
-  await Sharing.shareAsync(out.uri, {
-    mimeType: 'application/pdf',
-    UTI: 'com.adobe.pdf',
-    dialogTitle: 'Share the bill breakdown',
-  });
+  const shareOptions = { mimeType: 'application/pdf', UTI: 'com.adobe.pdf', dialogTitle: 'Share the bill breakdown' };
+  try {
+    await Sharing.shareAsync(out.uri, shareOptions);
+  } catch (e) {
+    // Last resort: share the printed file as it is (without the attached bill pages).
+    if (pdfBill) throw e;
+    await Sharing.shareAsync(printed.uri, shareOptions);
+  }
 }

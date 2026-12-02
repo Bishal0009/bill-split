@@ -44,6 +44,42 @@ export function stretchSplitLabel(s: Stretch, names: Map<Id, string>): string {
   return `${label} (${s.isOverride ? 'changed by owner' : 'default'})`;
 }
 
+/**
+ * Each payer's amount in one stretch, with a couple as one entry (their two
+ * amounts added), in the same order as the breakdown lines. E.g.
+ * 'Me and My wife (couple) $120.00'.
+ */
+export function stretchAmounts(r: SplitOk, s: Stretch): { label: string; amount: Fraction }[] {
+  const out: { label: string; amount: Fraction }[] = [];
+  for (const line of r.lines) {
+    const parts = s.parts.filter((p) => line.ids.includes(p.id));
+    if (parts.length === 0) continue;
+    const amount = parts.reduce((sum, p) => sum.add(p.amount), Fraction.ZERO);
+    const label =
+      parts.length === line.ids.length ? line.label : (r.people.find((x) => x.id === parts[0].id)?.name ?? line.label);
+    out.push({ label, amount });
+  }
+  return out;
+}
+
+/** Who lived there in a stretch, with a couple named together. */
+export function stretchPresent(r: SplitOk, s: Stretch, names: Map<Id, string>): string {
+  const seen = new Set<Id>();
+  const out: string[] = [];
+  for (const id of s.presentIds) {
+    if (seen.has(id)) continue;
+    const line = r.lines.find((l) => l.isCouple && l.ids.includes(id));
+    if (line && line.ids.every((x) => s.presentIds.includes(x))) {
+      line.ids.forEach((x) => seen.add(x));
+      out.push(line.label);
+    } else {
+      seen.add(id);
+      out.push(names.get(id) ?? '');
+    }
+  }
+  return out.join(', ') || 'nobody';
+}
+
 /** Per-person, per-stretch daily amount under the weights method. */
 function perDay(r: SplitOk, s: Stretch, value: Fraction): Fraction {
   return r.dailyCost.mul(value).div(s.totalValue);

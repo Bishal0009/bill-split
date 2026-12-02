@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { Image, Pressable, Text, View } from 'react-native';
 
 import { formatShortRange } from '../../../core/dates';
-import { billHeadline, dailyCostLine, explainLine, stretchSplitLabel } from '../../../core/explain';
+import { billHeadline, dailyCostLine, explainLine, stretchAmounts, stretchSplitLabel } from '../../../core/explain';
 import { formatCents } from '../../../core/money';
 import { calculateSplit, money } from '../../../core/split';
 import { isPdf } from '../../../services/files';
@@ -141,7 +141,7 @@ export default function BreakdownScreen() {
                 <Body>{money(s.cost)}</Body>
               </Row>
               <Muted>{stretchSplitLabel(s, names)}</Muted>
-              <Muted>{s.parts.map((p) => `${names.get(p.id)} ${money(p.amount)}`).join(', ')}</Muted>
+              <Muted>{stretchAmounts(result, s).map((a) => `${a.label} ${money(a.amount)}`).join(', ')}</Muted>
             </View>
           ))}
         </Card>
