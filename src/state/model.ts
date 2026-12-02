@@ -98,3 +98,24 @@ export function billForSplit(b: Bill): BillForSplit {
     totalCents: b.totalCents ?? 0,
   };
 }
+
+/**
+ * Save a housemate into the list, keeping couple links two-way (any number of
+ * couples) and only one owner.
+ */
+export function withHousemateSaved(list: Housemate[], h: Housemate): Housemate[] {
+  const i = list.findIndex((x) => x.id === h.id);
+  const next = i < 0 ? [...list, h] : list.map((x) => (x.id === h.id ? h : x));
+  const partner = h.partnerId;
+  return next.map((x) => {
+    if (x.id === h.id) return x;
+    let y = x;
+    if (h.isOwner && y.isOwner) y = { ...y, isOwner: false };
+    // Their partner is now someone else: unlink.
+    if (y.partnerId === h.id && partner !== y.id) y = { ...y, partnerId: undefined };
+    // The new partner links back; whoever was linked to the new partner is unlinked.
+    if (partner === y.id) y = { ...y, partnerId: h.id };
+    else if (partner && y.partnerId === partner) y = { ...y, partnerId: undefined };
+    return y;
+  });
+}

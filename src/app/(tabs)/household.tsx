@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 
 import { formatDate } from '../../core/dates';
+import type { Housemate } from '../../core/types';
 import { useStore } from '../../state/store';
 import { Badge, Body, Button, Card, Field, Input, Muted, Row, Screen, Title } from '../../ui/kit';
 
@@ -19,6 +20,24 @@ export default function HouseholdScreen() {
   const current = state.housemates.filter((h) => !h.moveOut || h.moveOut >= new Date().toISOString().slice(0, 10));
   const past = state.housemates.filter((h) => !current.includes(h));
   const roomName = (id: string) => state.rooms.find((r) => r.id === id)?.name ?? 'No room';
+  const nameOf = (id: string | undefined) => state.housemates.find((x) => x.id === id)?.name;
+
+  const HousemateRow = ({ h }: { h: Housemate }) => {
+    const partner = nameOf(h.partnerId);
+    return (
+      <Pressable onPress={() => router.push(`/housemate/${h.id}`)} style={{ paddingVertical: 8 }}>
+        <Row style={{ flexWrap: 'wrap' }}>
+          <Body bold>{h.name}</Body>
+          {h.isOwner ? <Badge label="Owner" tone="ok" /> : null}
+          {partner ? <Badge label={`Couple with ${partner}`} tone="muted" /> : null}
+        </Row>
+        <Muted>
+          {roomName(h.roomId)} · {h.moveOut ? `${formatDate(h.moveIn, true)} to ${formatDate(h.moveOut, true)}` : `from ${formatDate(h.moveIn, true)}`}
+          {h.weight !== 1 ? ` · weight ${h.weight}` : ''}
+        </Muted>
+      </Pressable>
+    );
+  };
 
   return (
     <Screen inTabs>
@@ -59,30 +78,14 @@ export default function HouseholdScreen() {
         <Title>Housemates</Title>
         {state.housemates.length === 0 ? <Muted>Add everyone who lives here, including yourself as the owner.</Muted> : null}
         {current.map((h) => (
-          <Pressable key={h.id} onPress={() => router.push(`/housemate/${h.id}`)} style={{ paddingVertical: 8 }}>
-            <Row>
-              <Body bold>{h.name}</Body>
-              {h.isOwner ? <Badge label="Owner" tone="ok" /> : null}
-              {h.partnerId ? <Badge label="Couple" tone="muted" /> : null}
-            </Row>
-            <Muted>
-              {roomName(h.roomId)} · from {formatDate(h.moveIn, true)}
-              {h.moveOut ? ` to ${formatDate(h.moveOut, true)}` : ''}
-              {h.weight !== 1 ? ` · weight ${h.weight}` : ''}
-            </Muted>
-          </Pressable>
+          <HousemateRow key={h.id} h={h} />
         ))}
         {past.length ? (
           <>
             <View style={{ height: 8 }} />
             <Muted>Moved out (kept so older bills still work)</Muted>
             {past.map((h) => (
-              <Pressable key={h.id} onPress={() => router.push(`/housemate/${h.id}`)} style={{ paddingVertical: 6 }}>
-                <Body>{h.name}</Body>
-                <Muted>
-                  {roomName(h.roomId)} · {formatDate(h.moveIn, true)} to {formatDate(h.moveOut!, true)}
-                </Muted>
-              </Pressable>
+              <HousemateRow key={h.id} h={h} />
             ))}
           </>
         ) : null}

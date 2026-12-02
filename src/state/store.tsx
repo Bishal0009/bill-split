@@ -4,7 +4,7 @@
 import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react';
 
 import type { Housemate, Id, Room } from '../core/types';
-import { EMPTY_STATE, type AppState, type Bill, type Household } from './model';
+import { EMPTY_STATE, withHousemateSaved, type AppState, type Bill, type Household } from './model';
 import { loadRaw, saveRaw } from './persist';
 
 const KEY = 'billsplit-state-v1';
@@ -58,20 +58,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       setHousehold: (h) => update((s) => ({ ...s, household: h })),
       saveRoom: (r) => update((s) => ({ ...s, rooms: upsert(s.rooms, r) })),
       deleteRoom: (id) => update((s) => ({ ...s, rooms: s.rooms.filter((r) => r.id !== id) })),
-      saveHousemate: (h) =>
-        update((s) => {
-          let housemates = upsert(s.housemates, h);
-          // Keep couple links two-way, and only one owner.
-          housemates = housemates.map((x) => {
-            if (x.id === h.id) return x;
-            let y = x;
-            if (h.isOwner && y.isOwner) y = { ...y, isOwner: false };
-            if (y.partnerId === h.id && h.partnerId !== y.id) y = { ...y, partnerId: undefined };
-            if (h.partnerId === y.id && y.partnerId !== h.id) y = { ...y, partnerId: h.id };
-            return y;
-          });
-          return { ...s, housemates };
-        }),
+      saveHousemate: (h) => update((s) => ({ ...s, housemates: withHousemateSaved(s.housemates, h) })),
       deleteHousemate: (id) =>
         update((s) => ({
           ...s,
