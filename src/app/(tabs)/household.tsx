@@ -8,6 +8,18 @@ import type { Housemate } from '../../core/types';
 import { useStore } from '../../state/store';
 import { Badge, Body, Button, Card, Field, Input, Muted, Row, Screen, Title } from '../../ui/kit';
 
+/** Keep partners next to each other in a list. */
+function couplesTogether(list: Housemate[]): Housemate[] {
+  const out: Housemate[] = [];
+  for (const h of list) {
+    if (out.includes(h)) continue;
+    out.push(h);
+    const partner = list.find((x) => x.id === h.partnerId);
+    if (partner && !out.includes(partner)) out.push(partner);
+  }
+  return out;
+}
+
 export default function HouseholdScreen() {
   const { state, setHousehold } = useStore();
   const [name, setName] = useState(state.household?.name ?? '');
@@ -75,20 +87,11 @@ export default function HouseholdScreen() {
       </Card>
 
       <Card>
-        <Title>Housemates</Title>
-        {state.housemates.length === 0 ? <Muted>Add everyone who lives here, including yourself as the owner.</Muted> : null}
-        {current.map((h) => (
+        <Title>Living here now</Title>
+        {current.length === 0 ? <Muted>Add everyone who lives here, including yourself as the owner.</Muted> : null}
+        {couplesTogether(current).map((h) => (
           <HousemateRow key={h.id} h={h} />
         ))}
-        {past.length ? (
-          <>
-            <View style={{ height: 8 }} />
-            <Muted>Moved out (kept so older bills still work)</Muted>
-            {past.map((h) => (
-              <HousemateRow key={h.id} h={h} />
-            ))}
-          </>
-        ) : null}
         <View style={{ height: 8 }} />
         <Button
           kind="secondary"
@@ -101,6 +104,16 @@ export default function HouseholdScreen() {
         />
         {state.rooms.length === 0 ? <Muted>Add a room first.</Muted> : null}
       </Card>
+
+      {past.length ? (
+        <Card>
+          <Title>Moved out</Title>
+          <Muted>Kept so older bills still include them.</Muted>
+          {couplesTogether(past).map((h) => (
+            <HousemateRow key={h.id} h={h} />
+          ))}
+        </Card>
+      ) : null}
     </Screen>
   );
 }
