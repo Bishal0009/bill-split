@@ -173,6 +173,7 @@ Share       bill_id, housemate_id (or owner), days, amount (AUD, 2 dp), explanat
 7. **Rounding**: as in section 4.6.
 8. **Bill reading**: bill images and PDFs go to a cloud service to be read; the owner confirms every value. Which service is chosen during the build.
 9. **Sharing**: the breakdown is shared as a PDF.
+10. **Paid ticks** (added 2026-12-02): the owner can tick each person's (or couple's) share of a bill as paid. A "Who owes me" screen shows what each still owes across all bills. The owner's own share is left out. Paid or not paid only: partial payments and reminders stay in phase 2.
 
 ## 7. Later phases
 
@@ -181,7 +182,7 @@ These are agreed or discussed but not in v1. Decisions already made are kept.
 **Phase 2: housemate accounts and payments**
 - Housemates log in and see the full calculation of every bill they are part of, plus the bill itself.
 - Room rent is stored per room and hidden from housemates by default; the owner can turn on "Show room rent to housemates".
-- Payment tracking: each share is unpaid, partial or paid. Only the owner sees others' payment status; housemates see only their own.
+- Payment tracking: partial payments (v1 has paid or not paid only, owner's view). Only the owner sees others' payment status; housemates see only their own.
 - The owner gets reminders for money not yet received.
 - People who have left: the owner sends the amount outside the app and marks it received in the app. If they use the app in another household with the same account, they see one private card, "You owe $X.XX to your previous household", with the breakdown. Nothing else from the old household, and the new owner never sees it. Once marked received, the old household is closed for them.
 - More split options: couple counted as 1 unit per calculation, owner paying a fixed share.

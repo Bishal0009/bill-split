@@ -5,6 +5,7 @@ import { Pressable, View } from 'react-native';
 import { formatRange } from '../../core/dates';
 import { formatCents } from '../../core/money';
 import { billIsReady, type Bill } from '../../state/model';
+import { billOwedCents } from '../../state/payments';
 import { useStore } from '../../state/store';
 import { Badge, Body, Button, Card, Muted, Row, Screen, Title } from '../../ui/kit';
 
@@ -38,6 +39,7 @@ export default function BillsScreen() {
         ) : (
           bills.map((b) => {
             const ready = billIsReady(b);
+            const owed = ready ? billOwedCents(b, state.housemates, state.rooms) : null;
             return (
               <Pressable key={b.id} onPress={() => router.push(ready ? `/bill/${b.id}` : `/bill/${b.id}/review`)}>
                 <Card>
@@ -47,7 +49,15 @@ export default function BillsScreen() {
                   </Row>
                   <Muted>{b.periodStart && b.periodEnd ? formatRange(b.periodStart, b.periodEnd) : 'Period not set'}</Muted>
                   <View style={{ marginTop: 6 }}>
-                    {ready ? <Badge label="Ready" tone="ok" /> : <Badge label="Needs review" />}
+                    {!ready ? (
+                      <Badge label="Needs review" />
+                    ) : owed == null ? (
+                      <Badge label="Check split" />
+                    ) : owed === 0 ? (
+                      <Badge label="All paid" tone="ok" />
+                    ) : (
+                      <Badge label={`${formatCents(owed)} still to be paid`} tone="muted" />
+                    )}
                   </View>
                 </Card>
               </Pressable>

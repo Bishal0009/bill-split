@@ -10,13 +10,14 @@ import { calculateSplit, money } from '../../../core/split';
 import { isPdf } from '../../../services/files';
 import { PDF_SHARING_AVAILABLE, shareBreakdownPdf } from '../../../services/pdf';
 import { billForSplit, billIsReady } from '../../../state/model';
+import { isLinePaid, isOwnerLine, withLinePaid } from '../../../state/payments';
 import { useBill, useStore } from '../../../state/store';
-import { Body, Button, Card, colors, ErrorText, Muted, Row, Screen, Title } from '../../../ui/kit';
+import { Badge, Body, Button, Card, Check, colors, ErrorText, Muted, Row, Screen, Title } from '../../../ui/kit';
 
 export default function BreakdownScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const bill = useBill(id);
-  const { state } = useStore();
+  const { state, updateBill } = useStore();
   const [open, setOpen] = useState<string | null>(null);
   const [sharing, setSharing] = useState(false);
   const [shareError, setShareError] = useState('');
@@ -97,7 +98,7 @@ export default function BreakdownScreen() {
 
         <Card>
           <Title>Amount to pay</Title>
-          <Muted>Tap a name to see how it was worked out.</Muted>
+          <Muted>Tap a name to see how it was worked out. Tick when someone has paid you.</Muted>
           {result.lines.map((l) => {
             const e = explainLine(result, l, state.housemates);
             const isOpen = open === l.label;
@@ -108,6 +109,17 @@ export default function BreakdownScreen() {
                   <Body bold>{formatCents(l.cents)}</Body>
                 </Row>
                 <Muted>{e.calc}</Muted>
+                {isOwnerLine(l, state.housemates) ? (
+                  <View style={{ marginTop: 4 }}>
+                    <Badge label="Your share" tone="muted" />
+                  </View>
+                ) : (
+                  <Check
+                    label={isLinePaid(bill, l) ? 'Paid' : 'Paid?'}
+                    value={isLinePaid(bill, l)}
+                    onChange={(v) => updateBill(bill.id, (b) => withLinePaid(b, l, v))}
+                  />
+                )}
                 {isOpen ? (
                   <View style={{ marginTop: 6, gap: 4 }}>
                     {e.text.slice(2).map((t, i) => (

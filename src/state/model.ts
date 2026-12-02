@@ -45,6 +45,8 @@ export interface Bill {
   fields: Record<BillFieldName, BillField>;
   extraction?: { status: 'running' | 'done' | 'failed'; error?: string };
   split: SplitSettings;
+  /** Housemates who have paid the owner their share of this bill (a couple is marked together). */
+  paidIds?: Id[];
 }
 
 export interface AppState {
