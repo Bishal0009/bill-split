@@ -173,7 +173,7 @@ Share       bill_id, housemate_id (or owner), days, amount (AUD, 2 dp), explanat
 7. **Rounding**: as in section 4.6.
 8. **Bill reading**: bill images and PDFs go to a cloud service to be read; the owner confirms every value. Which service is chosen during the build.
 9. **Sharing**: the breakdown is shared as a PDF. Before sharing, the owner can pick who it is for; their amounts are highlighted, and everyone else's are still shown.
-10. **Paid ticks** (added 2026-12-02): the owner can tick each person's (or group's) share of a bill as paid. A "Who owes me" screen shows what each still owes across all bills. The owner's own share is left out. Paid or not paid only: partial payments and reminders stay in phase 2.
+10. **Paid ticks** (added 2026-12-02): the owner can tick each person's (or group's) share of a bill as paid. A "Who owes me" screen shows what each still owes across all bills. The owner's own share is left out. Paid or not paid only: partial payments and reminders stay in phase 2. From the Owed screen the owner can share a statement PDF for a person or group: a summary of their bills (unpaid, or all) with the total to pay, then each bill's breakdown highlighted for them, plus any original PDF bills.
 
 ## 7. Later phases
 

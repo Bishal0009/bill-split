@@ -14,3 +14,7 @@ export async function shareBreakdownPdf(_opts: {
 }): Promise<void> {
   throw new Error('Sharing as PDF works in the phone app. This preview shows the same breakdown on screen.');
 }
+
+export async function shareStatementPdf(_opts: unknown): Promise<void> {
+  throw new Error('Sharing a statement works in the phone app.');
+}

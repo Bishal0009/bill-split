@@ -8,12 +8,16 @@ import { formatShortRange } from '../../core/dates';
 import { formatCents } from '../../core/money';
 import { payers, withLinePaid } from '../../state/payments';
 import { useStore } from '../../state/store';
+import { PDF_SHARING_AVAILABLE, shareStatementPdf } from '../../services/pdf';
 import { PaidTick } from '../../ui/PaidTick';
-import { Body, Card, colors, Muted, Screen } from '../../ui/kit';
+import { Body, Button, Card, Check, colors, ErrorText, Muted, Screen } from '../../ui/kit';
 
 export default function OwedScreen() {
   const { state, updateBill } = useStore();
   const [open, setOpen] = useState<string | null>(null);
+  const [includePaid, setIncludePaid] = useState(false);
+  const [sharing, setSharing] = useState(false);
+  const [shareError, setShareError] = useState('');
   const list = payers(state.bills, state.housemates, state.rooms);
   const total = list.reduce((s, p) => s + p.owedCents, 0);
 
@@ -44,7 +48,11 @@ export default function OwedScreen() {
               <Pressable
                 accessibilityRole="button"
                 accessibilityState={{ expanded: isOpen }}
-                onPress={() => setOpen(isOpen ? null : p.key)}
+                onPress={() => {
+                  setOpen(isOpen ? null : p.key);
+                  setIncludePaid(false);
+                  setShareError('');
+                }}
                 style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 12, gap: 8 }}
               >
                 <View style={{ flex: 1 }}>
@@ -74,7 +82,36 @@ export default function OwedScreen() {
                     </View>
                   ))
                 : null}
-              {isOpen ? <View style={{ height: 6 }} /> : null}
+              {isOpen && PDF_SHARING_AVAILABLE ? (
+                <View style={{ gap: 4, paddingBottom: 12, paddingTop: 4 }}>
+                  {p.bills.some((b) => b.paid) && unpaid ? <Check label="Include paid bills" value={includePaid} onChange={setIncludePaid} /> : null}
+                  {shareError ? <ErrorText>{shareError}</ErrorText> : null}
+                  <Button
+                    kind="secondary"
+                    title={unpaid && !includePaid ? 'Share statement of unpaid bills' : 'Share statement of all bills'}
+                    busy={sharing}
+                    onPress={async () => {
+                      setSharing(true);
+                      setShareError('');
+                      try {
+                        await shareStatementPdf({
+                          payer: p,
+                          includePaid: includePaid || !unpaid,
+                          householdName: state.household?.name ?? 'Household',
+                          housemates: state.housemates,
+                          rooms: state.rooms,
+                        });
+                      } catch (e) {
+                        setShareError(`Could not create the statement: ${e instanceof Error ? e.message : String(e)}`);
+                      } finally {
+                        setSharing(false);
+                      }
+                    }}
+                  />
+                </View>
+              ) : isOpen ? (
+                <View style={{ height: 6 }} />
+              ) : null}
             </View>
           );
         })}

@@ -6,7 +6,7 @@ import { joinNames } from '../core/names';
 import { money, type BreakdownLine, type SplitOk } from '../core/split';
 import type { Housemate, Id, Room } from '../core/types';
 
-const esc = (s: string) =>
+export const esc = (s: string) =>
   s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
 export interface BreakdownHtmlInput {
@@ -22,6 +22,10 @@ export interface BreakdownHtmlInput {
   billPdfAppended?: boolean;
   /** People the PDF is for: their amounts are highlighted throughout. */
   highlightIds?: Id[];
+  /** In a statement: the highlighted amount is already paid. */
+  highlightPaid?: boolean;
+  /** Leave out the footer (used inside a statement). */
+  noFooter?: boolean;
 }
 
 /** The lines (a group as one) that hold any of the chosen people. */
@@ -30,7 +34,8 @@ export function highlightedLines(r: SplitOk, ids: Id[] | undefined): BreakdownLi
   return r.lines.filter((l) => l.ids.some((id) => ids.includes(id)));
 }
 
-export function breakdownHtml(i: BreakdownHtmlInput): string {
+/** The breakdown's content, without the page wrapper (a statement puts several in one PDF). */
+export function breakdownBody(i: BreakdownHtmlInput): string {
   const r = i.result;
   const names = new Map(i.housemates.map((h) => [h.id, h.name]));
   const nameOf = (id: Id) => names.get(id) ?? r.people.find((p) => p.id === id)?.name ?? '';
@@ -49,7 +54,7 @@ export function breakdownHtml(i: BreakdownHtmlInput): string {
   const callout = chosen.length
     ? `<div class="callout keep"><div class="ck">Amount for ${esc(forNames)}</div><div class="cv">${formatCents(forCents)}</div>${
         chosen.length > 1 ? `<div class="cs">${chosen.map((l) => `${esc(l.label)} ${formatCents(l.cents)}`).join(' &middot; ')}</div>` : ''
-      }<div class="cs">Highlighted in this breakdown. Everyone's amounts are shown so you can check the whole bill.</div></div>`
+      }${i.highlightPaid ? '<div class="cs"><b>Already paid.</b></div>' : ''}<div class="cs">Highlighted in this breakdown. Everyone's amounts are shown so you can check the whole bill.</div></div>`
     : '';
 
   const lineRows = r.lines
@@ -121,11 +126,29 @@ export function breakdownHtml(i: BreakdownHtmlInput): string {
   const billSection = i.billImageDataUri
     ? `<h2 class="break">The bill</h2><img class="bill" src="${i.billImageDataUri}">`
     : i.billPdfAppended
-      ? '<p class="muted small" style="margin-top:10px"><em>The original bill is attached on the following pages.</em></p>'
+      ? '<p class="muted small" style="margin-top:10px"><em>The original bill is attached at the end of this PDF.</em></p>'
       : '';
 
-  return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<style>
+  return `<p class="house">${esc(i.householdName)}</p>
+<h1>${esc(r.bill.type)} bill breakdown</h1>
+<div class="facts keep">${facts.map(([k, v, sub]) => `<div class="fact"><div class="k">${esc(k)}</div><div class="v">${esc(v)}</div>${sub ? `<div class="s">${esc(sub)}</div>` : ''}</div>`).join('')}</div>
+${callout}
+<h2>Amount to pay</h2>
+<div class="row head"><div class="cells"><div class="c-who">Who</div><div class="c-days">Days</div><div class="c-calc">How it's worked out</div><div class="c-amt">Amount</div></div></div>
+${lineRows}
+<div class="row total keep"><div class="cells"><div class="c-who">Total</div><div class="c-days"></div><div class="c-calc"></div><div class="c-amt">${formatCents(total)}</div></div></div>
+${notes.length ? `<div class="notes">${notes.map((n) => `<p class="muted small">${esc(n)}</p>`).join('')}</div>` : ''}
+<h2>Who lived here when</h2>
+<p class="muted small" style="margin-bottom:4px">The bill is split day by day between the people living here on each day.</p>
+${stretchBlocks}
+<h2>Each share explained</h2>
+${details}
+${billSection}
+${i.noFooter ? '' : '<footer>Made with BillSplit. All amounts in AUD.</footer>'}
+`;
+}
+
+export const PDF_STYLE = `
 @page{margin:12mm}
 *{box-sizing:border-box}
 body{font-family:-apple-system,"Helvetica Neue",Helvetica,Arial,sans-serif;color:#1b1f24;font-size:11px;line-height:1.4;margin:0;-webkit-print-color-adjust:exact;print-color-adjust:exact}
@@ -159,22 +182,16 @@ p{margin:2px 0} .muted{color:#5b6470} .small{font-size:10px}
 .break{page-break-before:always;break-before:page}
 img.bill{max-width:100%;border:1px solid #d5dae0}
 footer{margin-top:12px;color:#5b6470;font-size:9px}
-</style></head><body>
-<p class="house">${esc(i.householdName)}</p>
-<h1>${esc(r.bill.type)} bill breakdown</h1>
-<div class="facts keep">${facts.map(([k, v, sub]) => `<div class="fact"><div class="k">${esc(k)}</div><div class="v">${esc(v)}</div>${sub ? `<div class="s">${esc(sub)}</div>` : ''}</div>`).join('')}</div>
-${callout}
-<h2>Amount to pay</h2>
-<div class="row head"><div class="cells"><div class="c-who">Who</div><div class="c-days">Days</div><div class="c-calc">How it's worked out</div><div class="c-amt">Amount</div></div></div>
-${lineRows}
-<div class="row total keep"><div class="cells"><div class="c-who">Total</div><div class="c-days"></div><div class="c-calc"></div><div class="c-amt">${formatCents(total)}</div></div></div>
-${notes.length ? `<div class="notes">${notes.map((n) => `<p class="muted small">${esc(n)}</p>`).join('')}</div>` : ''}
-<h2>Who lived here when</h2>
-<p class="muted small" style="margin-bottom:4px">The bill is split day by day between the people living here on each day.</p>
-${stretchBlocks}
-<h2>Each share explained</h2>
-${details}
-${billSection}
-<footer>Made with BillSplit. All amounts in AUD.</footer>
+`;
+
+/** A whole HTML page for the PDF printer. */
+export function pdfPage(body: string): string {
+  return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<style>${PDF_STYLE}</style></head><body>
+${body}
 </body></html>`;
+}
+
+export function breakdownHtml(i: BreakdownHtmlInput): string {
+  return pdfPage(breakdownBody(i));
 }

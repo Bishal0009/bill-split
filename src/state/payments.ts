@@ -4,7 +4,7 @@
  * The owner's own line is left out: they pay their own share.
  */
 import { formatRange } from '../core/dates';
-import { calculateSplit, type BreakdownLine } from '../core/split';
+import { calculateSplit, type BreakdownLine, type SplitOk } from '../core/split';
 import type { Housemate, Room } from '../core/types';
 import { billForSplit, billIsReady, type Bill } from './model';
 
@@ -24,6 +24,7 @@ export function withLinePaid(bill: Bill, line: Pick<BreakdownLine, 'ids'>, paid:
 
 export interface OwedBill {
   bill: Bill;
+  result: SplitOk;
   title: string;
   line: BreakdownLine;
   paid: boolean;
@@ -60,7 +61,7 @@ export function payers(bills: Bill[], housemates: Housemate[], rooms: Room[]): P
         byKey.set(key, p);
       }
       const paid = isLinePaid(bill, line);
-      p.bills.push({ bill, title: billTitle(bill), line, paid });
+      p.bills.push({ bill, result: r, title: billTitle(bill), line, paid });
       if (!paid) p.owedCents += line.cents;
     }
   }
