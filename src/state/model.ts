@@ -101,23 +101,50 @@ export function billForSplit(b: Bill): BillForSplit {
   };
 }
 
+/** Clear the group of anyone left alone in it. */
+export function withLoneGroupsCleared(list: Housemate[]): Housemate[] {
+  const count = new Map<Id, number>();
+  for (const h of list) if (h.groupId) count.set(h.groupId, (count.get(h.groupId) ?? 0) + 1);
+  return list.map((h) => (h.groupId && (count.get(h.groupId) ?? 0) < 2 ? { ...h, groupId: undefined, relation: undefined } : h));
+}
+
 /**
- * Save a housemate into the list, keeping couple links two-way (any number of
- * couples) and only one owner.
+ * Save a housemate into the list, with the people they pay together with
+ * (any number of groups, 2 or more people each) and only one owner.
+ * `together` lists the other members; empty means they pay on their own.
  */
-export function withHousemateSaved(list: Housemate[], h: Housemate): Housemate[] {
+export function withHousemateSaved(list: Housemate[], h: Housemate, together: Id[] = [], relation = 'couple'): Housemate[] {
+  const { partnerId: _old, ...clean } = h;
+  void _old;
+  const others = together.filter((id) => id !== h.id && list.some((x) => x.id === id));
+  const gid = others.length ? (h.groupId ?? newId()) : undefined;
+  const rel = relation.trim() || 'together';
+  const self: Housemate = { ...clean, groupId: gid, relation: gid ? rel : undefined };
   const i = list.findIndex((x) => x.id === h.id);
-  const next = i < 0 ? [...list, h] : list.map((x) => (x.id === h.id ? h : x));
-  const partner = h.partnerId;
-  return next.map((x) => {
-    if (x.id === h.id) return x;
-    let y = x;
-    if (h.isOwner && y.isOwner) y = { ...y, isOwner: false };
-    // Their partner is now someone else: unlink.
-    if (y.partnerId === h.id && partner !== y.id) y = { ...y, partnerId: undefined };
-    // The new partner links back; whoever was linked to the new partner is unlinked.
-    if (partner === y.id) y = { ...y, partnerId: h.id };
-    else if (partner && y.partnerId === partner) y = { ...y, partnerId: undefined };
-    return y;
-  });
+  const next = i < 0 ? [...list, self] : list.map((x) => (x.id === h.id ? self : x));
+  return withLoneGroupsCleared(
+    next.map((x) => {
+      if (x.id === h.id) return x;
+      let y = x;
+      if (h.isOwner && y.isOwner) y = { ...y, isOwner: false };
+      if (gid && others.includes(y.id)) y = { ...y, groupId: gid, relation: rel };
+      // Editing a group's members: anyone unticked leaves it. Leaving on your own keeps the rest together.
+      else if (gid && h.groupId && y.groupId === h.groupId) y = { ...y, groupId: undefined, relation: undefined };
+      return y;
+    }),
+  );
+}
+
+/** Old data linked couples with partnerId; turn each linked pair into a 'couple' group. */
+export function migrateHousemates(list: Housemate[]): Housemate[] {
+  if (!list.some((h) => h.partnerId)) return list;
+  const byId = new Map(list.map((h) => [h.id, h]));
+  return withLoneGroupsCleared(
+    list.map((h) => {
+      const { partnerId, ...rest } = h;
+      const partner = partnerId ? byId.get(partnerId) : undefined;
+      if (!partner || partner.partnerId !== h.id || h.groupId) return rest;
+      return { ...rest, groupId: `couple-${[h.id, partner.id].sort().join('-')}`, relation: 'couple' };
+    }),
+  );
 }

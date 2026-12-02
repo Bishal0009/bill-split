@@ -1,23 +1,27 @@
-/** Who owes me: what each housemate (a couple as one) still owes across all bills, with a Paid tick per bill. */
+/** Who owes me: one row per person or group with what they still owe; tap to see their bills and tick them paid. */
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
-import { Pressable, View } from 'react-native';
+import { useState } from 'react';
+import { Pressable, Text, View } from 'react-native';
 
+import { formatShortRange } from '../../core/dates';
 import { formatCents } from '../../core/money';
 import { payers, withLinePaid } from '../../state/payments';
 import { useStore } from '../../state/store';
-import { Body, Card, Check, Muted, Row, Screen, Title } from '../../ui/kit';
+import { PaidTick } from '../../ui/PaidTick';
+import { Body, Card, colors, Muted, Screen } from '../../ui/kit';
 
 export default function OwedScreen() {
   const { state, updateBill } = useStore();
+  const [open, setOpen] = useState<string | null>(null);
   const list = payers(state.bills, state.housemates, state.rooms);
   const total = list.reduce((s, p) => s + p.owedCents, 0);
-  const owner = state.housemates.find((h) => h.isOwner);
 
   if (list.length === 0) {
     return (
       <Screen inTabs>
         <Card>
-          <Body>Nothing here yet. Once a bill is confirmed, each housemate's share shows here so you can tick it off when they pay you.</Body>
+          <Body>Confirmed bills show here, so you can tick off who has paid you.</Body>
         </Card>
       </Screen>
     );
@@ -26,46 +30,56 @@ export default function OwedScreen() {
   return (
     <Screen inTabs>
       <Card>
-        <Row style={{ justifyContent: 'space-between' }}>
-          <Body bold>Still to be paid to you</Body>
-          <Body bold>{formatCents(total)}</Body>
-        </Row>
-        <Muted>
-          {owner ? `Your own share (${owner.name}) is not counted. ` : 'Tip: mark yourself as the owner in Household so your own share is left out. '}
-          Tick a bill when that person has paid you.
-        </Muted>
+        <Muted>Still to be paid to you</Muted>
+        <Text style={{ fontSize: 30, fontWeight: '800', color: total ? colors.text : colors.ok }}>{formatCents(total)}</Text>
+        <Muted>Your own share is not included.</Muted>
       </Card>
-      {list.map((p) => {
-        const unpaid = p.bills.filter((b) => !b.paid);
-        const paid = p.bills.filter((b) => b.paid);
-        return (
-          <Card key={p.key}>
-            <Row style={{ justifyContent: 'space-between', alignItems: 'flex-start' }}>
-              <View style={{ flex: 1 }}>
-                <Title>{p.label}</Title>
-              </View>
-              <Body bold>{p.owedCents === 0 ? 'All paid' : `Owes ${formatCents(p.owedCents)}`}</Body>
-            </Row>
-            {[...unpaid, ...paid].map((b) => (
-              <View key={b.bill.id} style={{ borderTopWidth: 1, borderColor: '#e3e7eb', paddingTop: 4, marginTop: 4 }}>
-                <Pressable onPress={() => router.push(`/bill/${b.bill.id}`)}>
-                  <Row style={{ justifyContent: 'space-between' }}>
-                    <View style={{ flex: 1 }}>
-                      <Body>{b.title}</Body>
+
+      <Card style={{ paddingVertical: 4 }}>
+        {list.map((p, i) => {
+          const isOpen = open === p.key;
+          const unpaid = p.bills.filter((b) => !b.paid).length;
+          return (
+            <View key={p.key} style={{ borderTopWidth: i ? 1 : 0, borderColor: '#e3e7eb' }}>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityState={{ expanded: isOpen }}
+                onPress={() => setOpen(isOpen ? null : p.key)}
+                style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 12, gap: 8 }}
+              >
+                <View style={{ flex: 1 }}>
+                  <Body bold>{p.label}</Body>
+                  <Muted>{!unpaid ? 'All paid' : unpaid === p.bills.length ? `${unpaid} ${unpaid === 1 ? 'bill' : 'bills'} unpaid` : `${unpaid} of ${p.bills.length} bills unpaid`}</Muted>
+                </View>
+                <Text style={{ fontSize: 16, fontWeight: '700', color: p.owedCents ? colors.text : colors.ok }}>
+                  {p.owedCents ? formatCents(p.owedCents) : '✓'}
+                </Text>
+                <Ionicons name={isOpen ? 'chevron-up' : 'chevron-down'} size={18} color={colors.muted} />
+              </Pressable>
+              {isOpen
+                ? p.bills.map((b) => (
+                    <View key={b.bill.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 8, paddingLeft: 4 }}>
+                      <PaidTick paid={b.paid} label={`${p.label} ${b.bill.type}`} onChange={(v) => updateBill(b.bill.id, (x) => withLinePaid(x, b.line, v))} />
+                      <Pressable style={{ flex: 1 }} onPress={() => router.push(`/bill/${b.bill.id}`)}>
+                        <Text style={{ fontSize: 15, color: b.paid ? colors.muted : colors.text }}>
+                          {b.bill.type.trim() || 'Bill'}
+                          <Text style={{ color: colors.muted }}>
+                            {b.bill.periodStart && b.bill.periodEnd ? `  ${formatShortRange(b.bill.periodStart, b.bill.periodEnd)}` : ''}
+                          </Text>
+                        </Text>
+                      </Pressable>
+                      <Text style={{ fontSize: 15, fontWeight: '600', color: b.paid ? colors.muted : colors.text, textDecorationLine: b.paid ? 'line-through' : 'none' }}>
+                        {formatCents(b.line.cents)}
+                      </Text>
                     </View>
-                    <Body bold>{formatCents(b.line.cents)}</Body>
-                  </Row>
-                </Pressable>
-                <Check
-                  label={b.paid ? 'Paid' : 'Paid?'}
-                  value={b.paid}
-                  onChange={(v) => updateBill(b.bill.id, (x) => withLinePaid(x, b.line, v))}
-                />
-              </View>
-            ))}
-          </Card>
-        );
-      })}
+                  ))
+                : null}
+              {isOpen ? <View style={{ height: 6 }} /> : null}
+            </View>
+          );
+        })}
+      </Card>
+      <Muted>Tap a name to see their bills. Tick a bill once it's paid.</Muted>
     </Screen>
   );
 }

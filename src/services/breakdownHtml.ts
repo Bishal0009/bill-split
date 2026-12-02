@@ -1,9 +1,10 @@
 /** HTML of the shareable breakdown (spec 3 "Sharing the breakdown", 4.7). Pure, so it can be tested. */
 import { formatRange, formatShortRange } from '../core/dates';
-import { billHeadline, dailyCostLine, explainLine, stretchAmounts, stretchPresent, stretchSplitLabel } from '../core/explain';
+import { dailyCostLine, explainLine, roundingNote, shareRows, stretchSplitLabel } from '../core/explain';
 import { formatCents } from '../core/money';
-import { money, type SplitOk } from '../core/split';
-import type { Housemate, Room } from '../core/types';
+import { joinNames } from '../core/names';
+import { money, type BreakdownLine, type SplitOk } from '../core/split';
+import type { Housemate, Id, Room } from '../core/types';
 
 const esc = (s: string) =>
   s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -19,64 +20,100 @@ export interface BreakdownHtmlInput {
   billImageDataUri?: string;
   /** True when the original bill is a PDF appended after this page. */
   billPdfAppended?: boolean;
+  /** People the PDF is for: their amounts are highlighted throughout. */
+  highlightIds?: Id[];
 }
 
-/** Turn explanation paragraphs into HTML: 'Name:' becomes a small heading, '• ' lines a list. */
-function paragraphsHtml(text: string[]): string {
-  let html = '';
-  let inList = false;
-  for (const t of text) {
-    const bullet = t.startsWith('• ');
-    if (bullet && !inList) html += '<ul>';
-    if (!bullet && inList) html += '</ul>';
-    inList = bullet;
-    if (bullet) html += `<li>${esc(t.slice(2))}</li>`;
-    else if (/^[^.]{1,40}:$/.test(t) && !t.includes(' lived here')) html += `<h4>${esc(t.slice(0, -1))}</h4>`;
-    else if (/^(Your share|Together|.+'s share):/.test(t)) html += `<p class="sum">${esc(t)}</p>`;
-    else html += `<p>${esc(t)}</p>`;
-  }
-  if (inList) html += '</ul>';
-  return html;
+/** The lines (a group as one) that hold any of the chosen people. */
+export function highlightedLines(r: SplitOk, ids: Id[] | undefined): BreakdownLine[] {
+  if (!ids?.length) return [];
+  return r.lines.filter((l) => l.ids.some((id) => ids.includes(id)));
 }
 
 export function breakdownHtml(i: BreakdownHtmlInput): string {
   const r = i.result;
   const names = new Map(i.housemates.map((h) => [h.id, h.name]));
+  const nameOf = (id: Id) => names.get(id) ?? r.people.find((p) => p.id === id)?.name ?? '';
   const total = r.lines.reduce((sum, l) => sum + l.cents, 0);
-  const daysOf = (ids: string[]) => {
+  const chosen = highlightedLines(r, i.highlightIds);
+  const isHl = (l: BreakdownLine) => chosen.includes(l);
+  const hl = (l: BreakdownLine) => (isHl(l) ? ' hl' : '');
+  const daysOf = (ids: Id[]) => {
     const d = [...new Set(ids.map((id) => r.people.find((p) => p.id === id)?.daysPresent ?? 0))];
-    return d.length === 1 ? `${d[0]}` : d.join(' / ');
+    return d.join(' / ');
   };
 
-  const explained = r.lines.map((l) => ({ line: l, e: explainLine(r, l, i.housemates) }));
-  const lineRows = explained
-    .map(
-      ({ line, e }) =>
-        `<tr><td class="who">${esc(line.label)}</td><td class="num">${daysOf(line.ids)}</td><td class="calc">${esc(e.calc)}</td><td class="num amt">${formatCents(line.cents)}</td></tr>`,
-    )
-    .join('');
+  // Callout for the people this copy is for.
+  const forNames = joinNames(chosen.flatMap((l) => l.ids.map(nameOf)));
+  const forCents = chosen.reduce((sum, l) => sum + l.cents, 0);
+  const callout = chosen.length
+    ? `<div class="callout keep"><div class="ck">Amount for ${esc(forNames)}</div><div class="cv">${formatCents(forCents)}</div>${
+        chosen.length > 1 ? `<div class="cs">${chosen.map((l) => `${esc(l.label)} ${formatCents(l.cents)}`).join(' &middot; ')}</div>` : ''
+      }<div class="cs">Highlighted in this breakdown. Everyone's amounts are shown so you can check the whole bill.</div></div>`
+    : '';
 
-  const stretchRows = r.stretches
-    .map((s) => {
-      const each = stretchAmounts(r, s)
-        .map((a) => `<div class="pay"><span>${esc(a.label)}</span><span>${money(a.amount)}</span></div>`)
-        .join('');
-      return `<tr><td><b>${esc(formatShortRange(s.start, s.end))}</b><br><small>${s.days} days</small></td><td>${esc(stretchPresent(r, s, names))}</td><td class="num">${money(s.cost)}<br><small>${esc(stretchSplitLabel(s, names))}</small></td><td>${each}</td></tr>`;
+  const lineRows = r.lines
+    .map((l) => {
+      const e = explainLine(r, l, i.housemates);
+      return `<div class="row keep${hl(l)}"><div class="cells"><div class="c-who">${esc(l.label)}</div><div class="c-days">${daysOf(l.ids)}</div><div class="c-calc">${esc(e.calc)}</div><div class="c-amt">${formatCents(l.cents)}</div></div></div>`;
     })
     .join('');
 
-  const details = explained
-    .map(({ line, e }) => `<div class="person"><h3><span>${esc(line.label)}</span><span>${formatCents(line.cents)}</span></h3>${paragraphsHtml(e.text.slice(2))}</div>`)
+  const stretchBlocks = r.stretches
+    .map((s) => {
+      const payers = r.lines
+        .map((l) => {
+          const parts = s.parts.filter((p) => l.ids.includes(p.id));
+          if (!parts.length) return '';
+          const amount = parts.reduce((sum, p) => sum.add(p.amount), parts[0].amount.sub(parts[0].amount));
+          const label = parts.length === l.ids.length ? l.label : nameOf(parts[0].id);
+          return `<div class="pay${hl(l)}"><span>${esc(label)}</span><span>${money(amount)}</span></div>`;
+        })
+        .join('');
+      return `<div class="stretch keep"><div class="sh"><div><b>${esc(formatShortRange(s.start, s.end))}</b> <span class="muted">&middot; ${s.days} days</span></div><div><b>${money(s.cost)}</b> <span class="muted">&middot; ${esc(stretchSplitLabel(s, names))}</span></div></div>${payers}</div>`;
+    })
     .join('');
 
-  const excluded = r.excludedIds.map((id) => names.get(id)).filter(Boolean);
+  const rowsHtml = (id: Id) =>
+    shareRows(r, id)
+      .map(
+        (x) =>
+          `<div class="srow"><span class="sd">${esc(formatShortRange(x.stretch.start, x.stretch.end))} <span class="muted">(${x.stretch.days} days)</span></span><span class="sw">${esc(x.how)}</span><span class="sa">${money(x.amount)}</span></div>`,
+      )
+      .join('');
+  const sameRows = (a: Id, b: Id) => {
+    const ra = shareRows(r, a);
+    const rb = shareRows(r, b);
+    return ra.length === rb.length && ra.every((x, k) => x.stretch.key === rb[k].stretch.key && x.amount.cmp(rb[k].amount) === 0);
+  };
+
+  const details = r.lines
+    .map((l) => {
+      const note = roundingNote(l);
+      let inner = '';
+      if (!l.isGroup) {
+        inner = rowsHtml(l.ids[0]);
+      } else {
+        const members = l.ids.map((id) => r.people.find((p) => p.id === id)!);
+        const sum = `${members.map((m) => money(m.exact)).join(' + ')} = ${formatCents(l.cents)}`;
+        if (l.ids.every((id) => sameRows(l.ids[0], id))) {
+          inner = `${rowsHtml(l.ids[0])}<div class="tot">${esc(joinNames(members.map((m) => m.name)))} each ${money(members[0].exact)}. Together ${sum}</div>`;
+        } else {
+          inner = `${members.map((m) => `<div class="sub">${esc(m.name)}: ${money(m.exact)}</div>${rowsHtml(m.id)}`).join('')}<div class="tot">Together ${sum}</div>`;
+        }
+      }
+      return `<div class="person keep${hl(l)}"><div class="ph"><span>${esc(l.label)}</span><span>${formatCents(l.cents)}</span></div>${inner}${note ? `<div class="muted small">${esc(note)}</div>` : ''}</div>`;
+    })
+    .join('');
+
+  const excluded = r.excludedIds.map((id) => names.get(id)).filter(Boolean) as string[];
   const notes: string[] = [];
-  if (excluded.length) notes.push(`Not paying this bill: ${excluded.join(', ')}.`);
+  if (excluded.length) notes.push(`Not paying this bill: ${joinNames(excluded)}.`);
   if (r.roundingAdjusted) notes.push('Amounts are rounded to the cent. Any leftover cent goes to the share that lost the most in rounding, so the amounts add up to the bill exactly.');
 
   const facts = [
-    ['Bill period', `${formatRange(r.bill.periodStart, r.bill.periodEnd)}`, `${r.days} days`],
-    ['Bill total', formatCents(r.bill.totalCents), i.provider ? esc(i.provider) : ''],
+    ['Bill period', formatRange(r.bill.periodStart, r.bill.periodEnd), `${r.days} days`],
+    ['Bill total', formatCents(r.bill.totalCents), i.provider ?? ''],
     ['Cost per day', dailyCostLine(r).replace(/^Daily cost: .* = /, '').replace(/\.$/, ''), 'shared by who lived here'],
     ...(i.dueDate ? [['Due date', formatRange(i.dueDate, i.dueDate), '']] : []),
   ];
@@ -84,46 +121,57 @@ export function breakdownHtml(i: BreakdownHtmlInput): string {
   const billSection = i.billImageDataUri
     ? `<h2 class="break">The bill</h2><img class="bill" src="${i.billImageDataUri}">`
     : i.billPdfAppended
-      ? '<p class="muted"><em>The original bill is attached on the following pages.</em></p>'
+      ? '<p class="muted small" style="margin-top:10px"><em>The original bill is attached on the following pages.</em></p>'
       : '';
 
   return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
-@page{margin:18mm 14mm}
-body{font-family:-apple-system,"Helvetica Neue",Helvetica,Arial,sans-serif;color:#1b1f24;font-size:11.5px;line-height:1.45;margin:0}
-.house{color:#5b6470;font-size:11px;text-transform:uppercase;letter-spacing:.06em;margin:0}
-h1{font-size:22px;margin:2px 0 14px}
-h2{font-size:14px;margin:22px 0 8px;page-break-after:avoid;break-after:avoid;padding-bottom:4px;border-bottom:2px solid #1f6feb;color:#1b1f24}
-h3{font-size:12.5px;margin:0 0 4px;display:flex;justify-content:space-between}
-h4{font-size:11.5px;margin:8px 0 2px;color:#1b1f24}
-p{margin:2px 0} small,.muted{color:#5b6470} ul{margin:2px 0 4px;padding-left:16px} li{margin:1px 0}
-.facts{display:flex;gap:8px;margin-bottom:6px}
-.fact{flex:1;background:#f4f6f8;border-radius:8px;padding:8px 10px}
-.fact .k{font-size:10px;color:#5b6470;text-transform:uppercase;letter-spacing:.04em}
-.fact .v{font-size:14px;font-weight:700;margin-top:2px} .fact .s{font-size:10px;color:#5b6470}
-table{border-collapse:collapse;width:100%} th,td{padding:7px 8px;text-align:left;vertical-align:top;border-bottom:1px solid #e3e7eb}
-th{font-size:10px;text-transform:uppercase;letter-spacing:.04em;color:#5b6470;border-bottom:1px solid #c9d0d8}
-.num{text-align:right;white-space:nowrap} .amt{font-weight:700;font-size:13px} .who{font-weight:600} .calc{color:#5b6470}
-tr.total td{border-top:2px solid #1b1f24;border-bottom:none;font-weight:700;font-size:13px}
-.pay{display:flex;justify-content:space-between;gap:10px} .pay span:last-child{white-space:nowrap}
-.person{page-break-inside:avoid;border:1px solid #e3e7eb;border-radius:8px;padding:10px 12px;margin-bottom:8px}
-.sum{font-weight:600}
-.notes{margin-top:8px} .notes p{color:#5b6470}
-tr{page-break-inside:avoid}
-.break{page-break-before:always}
+@page{margin:12mm}
+*{box-sizing:border-box}
+body{font-family:-apple-system,"Helvetica Neue",Helvetica,Arial,sans-serif;color:#1b1f24;font-size:11px;line-height:1.4;margin:0;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.keep{page-break-inside:avoid;break-inside:avoid}
+.house{color:#5b6470;font-size:10px;text-transform:uppercase;letter-spacing:.06em;margin:0}
+h1{font-size:20px;margin:2px 0 10px}
+h2{font-size:13px;margin:16px 0 6px;padding-bottom:3px;border-bottom:2px solid #1f6feb;page-break-after:avoid;break-after:avoid}
+p{margin:2px 0} .muted{color:#5b6470} .small{font-size:10px}
+.facts{display:flex;gap:6px}
+.fact{flex:1;background:#f1f4f7;border-radius:6px;padding:6px 8px}
+.fact .k{font-size:9px;color:#5b6470;text-transform:uppercase;letter-spacing:.04em}
+.fact .v{font-size:12.5px;font-weight:700;margin-top:1px} .fact .s{font-size:9px;color:#5b6470}
+.callout{margin-top:10px;border:2px solid #e0a800;background:#fff4d6;border-radius:8px;padding:8px 10px}
+.callout .ck{font-size:11px;font-weight:600} .callout .cv{font-size:20px;font-weight:800} .callout .cs{font-size:10px;color:#5b4300;margin-top:1px}
+.row{border-bottom:1px solid #e3e7eb} .cells{display:flex;gap:8px;padding:5px 6px;align-items:baseline}
+.c-who{flex:1;font-weight:600} .c-days{width:44px;text-align:right} .c-calc{width:36%;color:#5b6470} .c-amt{width:70px;text-align:right;font-weight:700;font-size:12px;white-space:nowrap}
+.head .cells{font-size:9px;text-transform:uppercase;letter-spacing:.04em;color:#5b6470;font-weight:600;padding-top:0}
+.head .c-who,.head .c-amt{font-weight:600;font-size:9px}
+.total{border-bottom:none;border-top:2px solid #1b1f24} .total .c-who,.total .c-amt{font-weight:800;font-size:12px}
+.hl{background:#fff4d6} .row.hl .c-who:before,.pay.hl span:first-child:before{content:"▶ ";color:#c48a00;font-size:8px}
+.notes{margin-top:5px}
+.stretch{border:1px solid #e3e7eb;border-radius:6px;padding:4px 8px;margin-bottom:4px}
+.sh{display:flex;justify-content:space-between;gap:8px;margin-bottom:2px;flex-wrap:wrap}
+.pay{display:flex;justify-content:space-between;gap:10px;padding:1px 4px;border-radius:3px} .pay span:last-child{white-space:nowrap}
+.person{border:1px solid #e3e7eb;border-radius:6px;padding:5px 8px;margin-bottom:4px}
+.person.hl{border:2px solid #e0a800}
+.ph{display:flex;justify-content:space-between;font-weight:700;font-size:12px}
+.sub{font-weight:600;margin-top:4px}
+.srow{display:flex;gap:8px;padding:1px 0} .sd{width:34%} .sw{flex:1;color:#5b6470} .sa{width:60px;text-align:right;white-space:nowrap}
+.tot{font-weight:600;margin-top:2px}
+.break{page-break-before:always;break-before:page}
 img.bill{max-width:100%;border:1px solid #d5dae0}
-footer{margin-top:18px;color:#5b6470;font-size:10px}
+footer{margin-top:12px;color:#5b6470;font-size:9px}
 </style></head><body>
 <p class="house">${esc(i.householdName)}</p>
 <h1>${esc(r.bill.type)} bill breakdown</h1>
-<div class="facts">${facts.map(([k, v, sub]) => `<div class="fact"><div class="k">${k}</div><div class="v">${esc(v)}</div>${sub ? `<div class="s">${sub}</div>` : ''}</div>`).join('')}</div>
+<div class="facts keep">${facts.map(([k, v, sub]) => `<div class="fact"><div class="k">${esc(k)}</div><div class="v">${esc(v)}</div>${sub ? `<div class="s">${esc(sub)}</div>` : ''}</div>`).join('')}</div>
+${callout}
 <h2>Amount to pay</h2>
-<table><thead><tr><th>Who</th><th class="num">Days here</th><th>How it's worked out</th><th class="num">Amount</th></tr></thead>
-<tbody>${lineRows}<tr class="total"><td>Total</td><td></td><td></td><td class="num">${formatCents(total)}</td></tr></tbody></table>
-${notes.length ? `<div class="notes">${notes.map((n) => `<p>${esc(n)}</p>`).join('')}</div>` : ''}
+<div class="row head"><div class="cells"><div class="c-who">Who</div><div class="c-days">Days</div><div class="c-calc">How it's worked out</div><div class="c-amt">Amount</div></div></div>
+${lineRows}
+<div class="row total keep"><div class="cells"><div class="c-who">Total</div><div class="c-days"></div><div class="c-calc"></div><div class="c-amt">${formatCents(total)}</div></div></div>
+${notes.length ? `<div class="notes">${notes.map((n) => `<p class="muted small">${esc(n)}</p>`).join('')}</div>` : ''}
 <h2>Who lived here when</h2>
-<p class="muted" style="margin-bottom:6px">The bill is split day by day between the people living here on each day.</p>
-<table><thead><tr><th style="width:15%">Dates</th><th style="width:30%">Living here</th><th class="num" style="width:17%">Cost</th><th>Each pays</th></tr></thead><tbody>${stretchRows}</tbody></table>
+<p class="muted small" style="margin-bottom:4px">The bill is split day by day between the people living here on each day.</p>
+${stretchBlocks}
 <h2>Each share explained</h2>
 ${details}
 ${billSection}

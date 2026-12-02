@@ -1,5 +1,6 @@
 /** Create the breakdown PDF (with the original bill) and open the share sheet. */
 import { File, Paths } from 'expo-file-system';
+import { Platform } from 'react-native';
 import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
 import { PDFDocument } from 'pdf-lib';
@@ -18,6 +19,8 @@ export async function shareBreakdownPdf(opts: {
   householdName: string;
   housemates: Housemate[];
   rooms: Room[];
+  /** People the PDF is for: their amounts are highlighted. */
+  highlightIds?: string[];
 }): Promise<void> {
   const { bill } = opts;
   const pdfBill = bill.file && isPdf(bill.file) ? bill.file : undefined;
@@ -33,12 +36,20 @@ export async function shareBreakdownPdf(opts: {
     rooms: opts.rooms,
     billImageDataUri,
     billPdfAppended: !!pdfBill,
+    highlightIds: opts.highlightIds,
   });
-  const printed = await Print.printToFileAsync({ html });
+  // A4. iOS ignores CSS page margins, so they are given here; Android uses the CSS @page margin.
+  const printed = await Print.printToFileAsync({
+    html,
+    width: 595,
+    height: 842,
+    ...(Platform.OS === 'ios' ? { margins: { left: 34, right: 34, top: 34, bottom: 34 } } : {}),
+  });
 
   // A plain file name (letters, digits, dashes): iOS refused to share a file whose name had spaces.
   const slug = (t: string) => t.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
-  const name = `${slug(opts.result.bill.type) || 'bill'}-${opts.result.bill.periodStart}-to-${opts.result.bill.periodEnd}-breakdown.pdf`;
+  const forNames = opts.housemates.filter((h) => opts.highlightIds?.includes(h.id)).map((h) => slug(h.name));
+  const name = `${slug(opts.result.bill.type) || 'bill'}-${opts.result.bill.periodStart}-to-${opts.result.bill.periodEnd}${forNames.length ? `-for-${forNames.join('-')}` : ''}.pdf`;
   const out = new File(Paths.cache, name);
   if (out.exists) out.delete();
 

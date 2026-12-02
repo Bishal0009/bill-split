@@ -31,10 +31,10 @@ describe('spec 4.5 worked example: 3-bedroom flat, 5 people, $900.00 for 90 days
     { id: 'r3', name: 'Room 3' },
   ];
   const base: Housemate[] = [
-    { id: 'a', name: 'A', roomId: 'r1', moveIn: '2025-06-01', weight: 1, partnerId: 'b' },
-    { id: 'b', name: 'B', roomId: 'r1', moveIn: '2025-06-01', weight: 1, partnerId: 'a' },
-    { id: 'c', name: 'C', roomId: 'r2', moveIn: '2025-06-01', weight: 1, partnerId: 'd' },
-    { id: 'd', name: 'D', roomId: 'r2', moveIn: '2025-06-01', weight: 1, partnerId: 'c' },
+    { id: 'a', name: 'A', roomId: 'r1', moveIn: '2025-06-01', weight: 1, groupId: 'g-a-b', relation: 'couple' },
+    { id: 'b', name: 'B', roomId: 'r1', moveIn: '2025-06-01', weight: 1, groupId: 'g-a-b', relation: 'couple' },
+    { id: 'c', name: 'C', roomId: 'r2', moveIn: '2025-06-01', weight: 1, groupId: 'g-c-d', relation: 'couple' },
+    { id: 'd', name: 'D', roomId: 'r2', moveIn: '2025-06-01', weight: 1, groupId: 'g-c-d', relation: 'couple' },
     { id: 'e', name: 'E', roomId: 'r3', moveIn: '2025-06-01', moveOut: '2026-02-09', weight: 1 },
     { id: 'f', name: 'F', roomId: 'r3', moveIn: '2026-02-17', weight: 1 },
   ];
@@ -265,8 +265,8 @@ describe('spec 4.6 rounding', () => {
       { id: 'r2', name: 'Room 2' },
     ];
     const hs: Housemate[] = [
-      { id: 'a', name: 'A', roomId: 'r1', moveIn: '2025-01-01', weight: 1, partnerId: 'b' },
-      { id: 'b', name: 'B', roomId: 'r1', moveIn: '2025-01-01', weight: 1, partnerId: 'a' },
+      { id: 'a', name: 'A', roomId: 'r1', moveIn: '2025-01-01', weight: 1, groupId: 'g-a-b', relation: 'couple' },
+      { id: 'b', name: 'B', roomId: 'r1', moveIn: '2025-01-01', weight: 1, groupId: 'g-a-b', relation: 'couple' },
       { id: 'c', name: 'C', roomId: 'r2', moveIn: '2025-01-01', weight: 1 },
     ];
     const bill = { type: 'Internet', periodStart: '2026-01-01', periodEnd: '2026-01-31', totalCents: 10000 };

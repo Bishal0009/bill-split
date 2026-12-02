@@ -1,13 +1,14 @@
-/** Add or edit a housemate: name, room, move-in, move-out, weight, partner, owner (spec 3). */
+/** Add or edit a housemate: name, room, move-in, move-out, weight, who they pay together with, owner (spec 3). */
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 
 import { toISODate, type ISODate } from '../../core/dates';
+import { capitalise, RELATIONS } from '../../core/names';
 import type { Housemate } from '../../core/types';
 import { newId } from '../../state/model';
 import { useStore } from '../../state/store';
 import { ConfirmButton } from '../../ui/ConfirmButton';
-import { Button, Card, Check, Choice, DateInput, ErrorText, Field, Input, Muted, Screen } from '../../ui/kit';
+import { Button, Card, Check, Choice, DateInput, ErrorText, Field, Input, Muted, MultiChoice, Screen } from '../../ui/kit';
 
 export default function HousemateScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -20,7 +21,13 @@ export default function HousemateScreen() {
   const [moveIn, setMoveIn] = useState<ISODate | undefined>(existing?.moveIn ?? toISODate(new Date()));
   const [moveOut, setMoveOut] = useState<ISODate | undefined>(existing?.moveOut);
   const [weight, setWeight] = useState(String(existing?.weight ?? 1));
-  const [partnerId, setPartnerId] = useState<string | undefined>(existing?.partnerId);
+  const [together, setTogether] = useState<string[]>(
+    existing?.groupId ? state.housemates.filter((h) => h.groupId === existing.groupId && h.id !== existing.id).map((h) => h.id) : [],
+  );
+  const startRelation = existing?.relation ?? 'couple';
+  const isPreset = (RELATIONS as readonly string[]).includes(startRelation);
+  const [relationChoice, setRelationChoice] = useState<string>(isPreset ? startRelation : 'other');
+  const [otherRelation, setOtherRelation] = useState(isPreset ? '' : startRelation);
   const [isOwner, setIsOwner] = useState(existing?.isOwner ?? noOwnerYet);
   const [error, setError] = useState('');
 
@@ -40,10 +47,13 @@ export default function HousemateScreen() {
       moveIn,
       moveOut,
       weight: w,
-      partnerId,
+      groupId: existing?.groupId,
+      relation: existing?.relation,
       isOwner,
     };
-    saveHousemate(h);
+    const relation = relationChoice === 'other' ? otherRelation.trim().toLowerCase() : relationChoice;
+    if (together.length && !relation) return setError('Write how they are related, e.g. sisters.');
+    saveHousemate(h, together, relation);
     router.back();
   };
 
@@ -67,14 +77,22 @@ export default function HousemateScreen() {
           <Field label="Weight" hint="1 means an equal share per day. A couple counts as 2 people: give each partner weight 1.">
             <Input value={weight} onChangeText={setWeight} keyboardType="decimal-pad" />
           </Field>
-          <Field label="Partner (marks a couple)">
-            <Choice
-              options={[{ value: '', label: 'None' }, ...others.map((h) => ({ value: h.id, label: h.name }))]}
-              value={partnerId ?? ''}
-              onChange={(v) => setPartnerId(v || undefined)}
-            />
-            <Muted>Couples are shown on the breakdown as one line with one combined amount.</Muted>
+          <Field label="Pays together with (optional)">
+            <MultiChoice options={others.map((h) => ({ value: h.id, label: h.name }))} value={together} onChange={setTogether} />
+            <Muted>People who pay together are shown as one line with one combined amount. Each person's share is still worked out by their own days.</Muted>
           </Field>
+          {together.length ? (
+            <Field label="They are">
+              <Choice
+                options={[...RELATIONS.map((r) => ({ value: r, label: capitalise(r) })), { value: 'other', label: 'Other' }]}
+                value={relationChoice}
+                onChange={setRelationChoice}
+              />
+              {relationChoice === 'other' ? (
+                <Input value={otherRelation} onChangeText={setOtherRelation} placeholder="e.g. sisters" style={{ marginTop: 8 }} />
+              ) : null}
+            </Field>
+          ) : null}
           <Check label="This is me, the owner" value={isOwner} onChange={setIsOwner} />
           {error ? <ErrorText>{error}</ErrorText> : null}
         </Card>

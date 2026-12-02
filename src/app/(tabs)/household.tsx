@@ -4,18 +4,18 @@ import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 
 import { formatDate } from '../../core/dates';
+import { capitalise, joinNames, relationLabel } from '../../core/names';
 import type { Housemate } from '../../core/types';
 import { useStore } from '../../state/store';
 import { Badge, Body, Button, Card, Field, Input, Muted, Row, Screen, Title } from '../../ui/kit';
 
-/** Keep partners next to each other in a list. */
-function couplesTogether(list: Housemate[]): Housemate[] {
+/** Keep people who pay together next to each other in a list. */
+function groupsTogether(list: Housemate[]): Housemate[] {
   const out: Housemate[] = [];
   for (const h of list) {
     if (out.includes(h)) continue;
     out.push(h);
-    const partner = list.find((x) => x.id === h.partnerId);
-    if (partner && !out.includes(partner)) out.push(partner);
+    if (h.groupId) out.push(...list.filter((x) => x.groupId === h.groupId && !out.includes(x)));
   }
   return out;
 }
@@ -32,16 +32,15 @@ export default function HouseholdScreen() {
   const current = state.housemates.filter((h) => !h.moveOut || h.moveOut >= new Date().toISOString().slice(0, 10));
   const past = state.housemates.filter((h) => !current.includes(h));
   const roomName = (id: string) => state.rooms.find((r) => r.id === id)?.name ?? 'No room';
-  const nameOf = (id: string | undefined) => state.housemates.find((x) => x.id === id)?.name;
 
   const HousemateRow = ({ h }: { h: Housemate }) => {
-    const partner = nameOf(h.partnerId);
+    const mates = h.groupId ? state.housemates.filter((x) => x.groupId === h.groupId && x.id !== h.id).map((x) => x.name) : [];
     return (
       <Pressable onPress={() => router.push(`/housemate/${h.id}`)} style={{ paddingVertical: 8 }}>
         <Row style={{ flexWrap: 'wrap' }}>
           <Body bold>{h.name}</Body>
           {h.isOwner ? <Badge label="Owner" tone="ok" /> : null}
-          {partner ? <Badge label={`Couple with ${partner}`} tone="muted" /> : null}
+          {mates.length ? <Badge label={`${capitalise(relationLabel(h.relation))} with ${joinNames(mates)}`} tone="muted" /> : null}
         </Row>
         <Muted>
           {roomName(h.roomId)} · {h.moveOut ? `${formatDate(h.moveIn, true)} to ${formatDate(h.moveOut, true)}` : `from ${formatDate(h.moveIn, true)}`}
@@ -89,7 +88,7 @@ export default function HouseholdScreen() {
       <Card>
         <Title>Living here now</Title>
         {current.length === 0 ? <Muted>Add everyone who lives here, including yourself as the owner.</Muted> : null}
-        {couplesTogether(current).map((h) => (
+        {groupsTogether(current).map((h) => (
           <HousemateRow key={h.id} h={h} />
         ))}
         <View style={{ height: 8 }} />
@@ -109,7 +108,7 @@ export default function HouseholdScreen() {
         <Card>
           <Title>Moved out</Title>
           <Muted>Kept so older bills still include them.</Muted>
-          {couplesTogether(past).map((h) => (
+          {groupsTogether(past).map((h) => (
             <HousemateRow key={h.id} h={h} />
           ))}
         </Card>

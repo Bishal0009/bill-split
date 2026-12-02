@@ -4,7 +4,7 @@
 import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react';
 
 import type { Housemate, Id, Room } from '../core/types';
-import { EMPTY_STATE, withHousemateSaved, type AppState, type Bill, type Household } from './model';
+import { EMPTY_STATE, migrateHousemates, withHousemateSaved, withLoneGroupsCleared, type AppState, type Bill, type Household } from './model';
 import { loadRaw, saveRaw } from './persist';
 
 const KEY = 'billsplit-state-v1';
@@ -13,7 +13,8 @@ function load(): AppState {
   try {
     const raw = loadRaw(KEY);
     if (!raw) return EMPTY_STATE;
-    return { ...EMPTY_STATE, ...(JSON.parse(raw) as AppState) };
+    const s = { ...EMPTY_STATE, ...(JSON.parse(raw) as AppState) };
+    return { ...s, housemates: migrateHousemates(s.housemates) };
   } catch {
     return EMPTY_STATE;
   }
@@ -24,7 +25,8 @@ interface Store {
   setHousehold(h: Household): void;
   saveRoom(r: Room): void;
   deleteRoom(id: Id): void;
-  saveHousemate(h: Housemate): void;
+  /** `together`: the other people this housemate pays with (a group); `relation`: e.g. 'couple', 'friends'. */
+  saveHousemate(h: Housemate, together?: Id[], relation?: string): void;
   deleteHousemate(id: Id): void;
   saveBill(b: Bill): void;
   updateBill(id: Id, f: (b: Bill) => Bill): void;
@@ -58,13 +60,12 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       setHousehold: (h) => update((s) => ({ ...s, household: h })),
       saveRoom: (r) => update((s) => ({ ...s, rooms: upsert(s.rooms, r) })),
       deleteRoom: (id) => update((s) => ({ ...s, rooms: s.rooms.filter((r) => r.id !== id) })),
-      saveHousemate: (h) => update((s) => ({ ...s, housemates: withHousemateSaved(s.housemates, h) })),
+      saveHousemate: (h, together, relation) =>
+        update((s) => ({ ...s, housemates: withHousemateSaved(s.housemates, h, together, relation) })),
       deleteHousemate: (id) =>
         update((s) => ({
           ...s,
-          housemates: s.housemates
-            .filter((h) => h.id !== id)
-            .map((h) => (h.partnerId === id ? { ...h, partnerId: undefined } : h)),
+          housemates: withLoneGroupsCleared(s.housemates.filter((h) => h.id !== id)),
         })),
       saveBill: (b) => update((s) => ({ ...s, bills: upsert(s.bills, b) })),
       updateBill: (id, f) =>

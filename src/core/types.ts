@@ -18,7 +18,15 @@ export interface Housemate {
   moveOut?: ISODate;
   /** Default 1. */
   weight: number;
-  /** Links a couple. Both partners point at each other. */
+  /**
+   * People who pay together (a couple, friends, siblings...) share a group id.
+   * They are shown as one line with one combined amount; each share is still
+   * worked out per person.
+   */
+  groupId?: Id;
+  /** The group's relation, e.g. 'couple', 'friends', 'siblings' or the owner's own words. Same for every member. */
+  relation?: string;
+  /** Old couple link (before groups). Only read when loading old data. */
   partnerId?: Id;
   /** The owner lives in the house and is split like anyone else (spec 6.3). */
   isOwner?: boolean;

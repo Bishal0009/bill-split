@@ -7,6 +7,7 @@
 import { addDays, dayNumber, daysInclusive, formatShortRange, isValidISODate, type ISODate } from './dates';
 import { Fraction } from './fraction';
 import { formatCents } from './money';
+import { joinNames, relationLabel } from './names';
 import type { BillForSplit, Housemate, Id, Room, SplitMethod, SplitSettings } from './types';
 
 export interface SplitInput {
@@ -54,10 +55,13 @@ export interface PersonShare {
 }
 
 export interface BreakdownLine {
-  /** One id for a single, two for a couple. */
+  /** One id for a single person, two or more for a group. */
   ids: Id[];
   label: string;
-  isCouple: boolean;
+  /** True for a group (couple, friends...) shown as one line. */
+  isGroup: boolean;
+  /** The group's relation, e.g. 'couple'. */
+  relation?: string;
   exact: Fraction;
   /** Amount to pay, rounded so all lines add up to the bill exactly. */
   cents: number;
@@ -289,7 +293,7 @@ export function calculateSplit(input: SplitInput): SplitResult {
     }
   }
 
-  const lines = roundLines(groupCouples(people, housemates), bill.totalCents);
+  const lines = roundLines(groupLines(people, housemates), bill.totalCents);
   const staleOverrideKeys =
     method === 'weights' ? [] : Object.keys(split.stretchOverrides).filter((k) => !stretches.some((s) => s.key === k));
 
@@ -311,28 +315,30 @@ export function calculateSplit(input: SplitInput): SplitResult {
 }
 
 /**
- * Couples are shown as one line with one amount, the sum of both shares
- * (spec 4.7). The calculation itself stays per person.
+ * A group (couple, friends, siblings...) is shown as one line with one amount,
+ * the sum of its members' shares (spec 4.7). The calculation itself stays per
+ * person. Only members who pay this bill are included.
  */
-function groupCouples(people: PersonShare[], housemates: Housemate[]): Omit<BreakdownLine, 'cents' | 'roundingAdjustment'>[] {
+function groupLines(people: PersonShare[], housemates: Housemate[]): Omit<BreakdownLine, 'cents' | 'roundingAdjustment'>[] {
   const lines: Omit<BreakdownLine, 'cents' | 'roundingAdjustment'>[] = [];
   const used = new Set<Id>();
+  const groupOf = (id: Id) => housemates.find((x) => x.id === id)?.groupId;
   for (const p of people) {
     if (used.has(p.id)) continue;
-    used.add(p.id);
-    const h = housemates.find((x) => x.id === p.id);
-    const partner = h?.partnerId ? people.find((q) => q.id === h.partnerId && !used.has(q.id)) : undefined;
-    const partnerLinksBack = partner && housemates.find((x) => x.id === partner.id)?.partnerId === p.id;
-    if (partner && partnerLinksBack) {
-      used.add(partner.id);
+    const gid = groupOf(p.id);
+    const members = gid ? people.filter((q) => !used.has(q.id) && groupOf(q.id) === gid) : [p];
+    members.forEach((m) => used.add(m.id));
+    if (members.length > 1) {
+      const relation = relationLabel(housemates.find((x) => x.id === p.id)?.relation);
       lines.push({
-        ids: [p.id, partner.id],
-        label: `${p.name} and ${partner.name} (couple)`,
-        isCouple: true,
-        exact: p.exact.add(partner.exact),
+        ids: members.map((m) => m.id),
+        label: `${joinNames(members.map((m) => m.name))} (${relation})`,
+        isGroup: true,
+        relation,
+        exact: members.reduce((sum, m) => sum.add(m.exact), Fraction.ZERO),
       });
     } else {
-      lines.push({ ids: [p.id], label: p.name, isCouple: false, exact: p.exact });
+      lines.push({ ids: [p.id], label: p.name, isGroup: false, exact: p.exact });
     }
   }
   return lines;

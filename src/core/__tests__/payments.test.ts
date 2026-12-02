@@ -6,10 +6,10 @@ import type { Housemate, Room } from '../types';
 
 const rooms: Room[] = [{ id: 'r1', name: 'Room 1' }, { id: 'r2', name: 'Room 2' }];
 const hs: Housemate[] = [
-  { id: 'me', name: 'Me', roomId: 'r1', moveIn: '2025-01-01', weight: 1, partnerId: 'wife', isOwner: true },
-  { id: 'wife', name: 'My wife', roomId: 'r1', moveIn: '2025-01-01', weight: 1, partnerId: 'me' },
-  { id: 's', name: 'Suman', roomId: 'r2', moveIn: '2025-01-01', weight: 1, partnerId: 'k' },
-  { id: 'k', name: 'Saraswati', roomId: 'r2', moveIn: '2025-01-01', weight: 1, partnerId: 's' },
+  { id: 'me', name: 'Me', roomId: 'r1', moveIn: '2025-01-01', weight: 1, groupId: 'g-me-wife', relation: 'couple', isOwner: true },
+  { id: 'wife', name: 'My wife', roomId: 'r1', moveIn: '2025-01-01', weight: 1, groupId: 'g-me-wife', relation: 'couple' },
+  { id: 's', name: 'Suman', roomId: 'r2', moveIn: '2025-01-01', weight: 1, groupId: 'g-k-s', relation: 'couple' },
+  { id: 'k', name: 'Saraswati', roomId: 'r2', moveIn: '2025-01-01', weight: 1, groupId: 'g-k-s', relation: 'couple' },
   { id: 'e', name: 'E', roomId: 'r2', moveIn: '2025-01-01', weight: 1 },
 ];
 

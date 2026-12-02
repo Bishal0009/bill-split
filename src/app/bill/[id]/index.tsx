@@ -6,13 +6,15 @@ import { Image, Pressable, Text, View } from 'react-native';
 import { formatShortRange } from '../../../core/dates';
 import { billHeadline, dailyCostLine, explainLine, stretchAmounts, stretchSplitLabel } from '../../../core/explain';
 import { formatCents } from '../../../core/money';
+import { joinNames } from '../../../core/names';
 import { calculateSplit, money } from '../../../core/split';
 import { isPdf } from '../../../services/files';
 import { PDF_SHARING_AVAILABLE, shareBreakdownPdf } from '../../../services/pdf';
 import { billForSplit, billIsReady } from '../../../state/model';
 import { isLinePaid, isOwnerLine, withLinePaid } from '../../../state/payments';
 import { useBill, useStore } from '../../../state/store';
-import { Badge, Body, Button, Card, Check, colors, ErrorText, Muted, Row, Screen, Title } from '../../../ui/kit';
+import { PaidTick } from '../../../ui/PaidTick';
+import { Body, Button, Card, colors, MultiChoice, ErrorText, Muted, Row, Screen, Title } from '../../../ui/kit';
 
 export default function BreakdownScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -21,6 +23,8 @@ export default function BreakdownScreen() {
   const [open, setOpen] = useState<string | null>(null);
   const [sharing, setSharing] = useState(false);
   const [shareError, setShareError] = useState('');
+  /** Lines (by first id) the PDF is for; their amounts are highlighted. */
+  const [shareFor, setShareFor] = useState<string[]>([]);
 
   if (!bill) return <Screen><Body>Bill not found.</Body></Screen>;
   if (!billIsReady(bill)) {
@@ -65,6 +69,7 @@ export default function BreakdownScreen() {
         householdName: state.household?.name ?? 'Household',
         housemates: state.housemates,
         rooms: state.rooms,
+        highlightIds: result.lines.filter((l) => shareFor.includes(l.ids[0])).flatMap((l) => l.ids),
       });
     } catch (e) {
       setShareError(`Could not create the PDF: ${e instanceof Error ? e.message : String(e)}`);
@@ -82,6 +87,12 @@ export default function BreakdownScreen() {
         footer={
           PDF_SHARING_AVAILABLE ? (
             <>
+              <Muted>Who is it for? Their amount is highlighted in the PDF (optional).</Muted>
+              <MultiChoice
+                options={result.lines.map((l) => ({ value: l.ids[0], label: joinNames(l.ids.map((x) => names.get(x) ?? '')) }))}
+                value={shareFor}
+                onChange={setShareFor}
+              />
               {shareError ? <ErrorText>{shareError}</ErrorText> : null}
               <Button title="Share as PDF" onPress={share} busy={sharing} />
             </>
@@ -98,28 +109,25 @@ export default function BreakdownScreen() {
 
         <Card>
           <Title>Amount to pay</Title>
-          <Muted>Tap a name to see how it was worked out. Tick when someone has paid you.</Muted>
+          <Muted>Tick when someone has paid you. Tap a name to see how it was worked out.</Muted>
           {result.lines.map((l) => {
             const e = explainLine(result, l, state.housemates);
             const isOpen = open === l.label;
+            const mine = isOwnerLine(l, state.housemates);
             return (
               <Pressable key={l.label} onPress={() => setOpen(isOpen ? null : l.label)} style={{ paddingVertical: 8, borderTopWidth: 1, borderColor: '#e3e7eb' }}>
-                <Row style={{ justifyContent: 'space-between' }}>
-                  <Body bold>{l.label}</Body>
+                <Row style={{ alignItems: 'flex-start' }}>
+                  {mine ? (
+                    <View style={{ width: 26 }} />
+                  ) : (
+                    <PaidTick paid={isLinePaid(bill, l)} label={l.label} onChange={(v) => updateBill(bill.id, (b) => withLinePaid(b, l, v))} />
+                  )}
+                  <View style={{ flex: 1 }}>
+                    <Body bold>{l.label}</Body>
+                    <Muted>{mine ? `Your share · ${e.calc}` : e.calc}</Muted>
+                  </View>
                   <Body bold>{formatCents(l.cents)}</Body>
                 </Row>
-                <Muted>{e.calc}</Muted>
-                {isOwnerLine(l, state.housemates) ? (
-                  <View style={{ marginTop: 4 }}>
-                    <Badge label="Your share" tone="muted" />
-                  </View>
-                ) : (
-                  <Check
-                    label={isLinePaid(bill, l) ? 'Paid' : 'Paid?'}
-                    value={isLinePaid(bill, l)}
-                    onChange={(v) => updateBill(bill.id, (b) => withLinePaid(b, l, v))}
-                  />
-                )}
                 {isOpen ? (
                   <View style={{ marginTop: 6, gap: 4 }}>
                     {e.text.slice(2).map((t, i) => (

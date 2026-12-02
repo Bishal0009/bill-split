@@ -27,7 +27,7 @@ v1 does exactly that and nothing more. Everything else is in [Later phases](#7-l
 | Screen | What it does |
 |---|---|
 | Household | Household name and rooms. |
-| Housemates | Add, edit, remove (the owner is one of them). Name, room, move-in date, move-out date (optional), weight (default 1), partner (to mark a couple). Past housemates are kept so older bills still work. |
+| Housemates | Add, edit, remove (the owner is one of them). Name, room, move-in date, move-out date (optional), weight (default 1), who they pay together with (a group: couple, friends, siblings or the owner's own word). Past housemates are kept so older bills still work. |
 | Bills | All bills, newest first. |
 | Add bill | Upload a PDF, take or pick a photo, or enter manually. |
 | Review bill | The bill image or PDF is sent to a cloud service to be read. Values read from it are tagged **Extracted** and highlighted. The owner confirms or corrects each one. Nothing is used until period start, period end and total are confirmed. |
@@ -144,7 +144,7 @@ Every share comes with an explanation in plain words, built from the same number
 
 The breakdown shows every person's days and share, the segment table, the total, and the bill itself.
 
-**Couples are shown as one amount.** The calculation is always done per person (a couple counts as 2 people). On the breakdown and the PDF, the two partners appear as one line, "A and B (couple)", with one amount to pay: the sum of their two shares. Their individual amounts are not shown separately. Singles appear as before. Rounding (section 4.6) is applied to the amounts as shown, so the couple's amount and everyone else's still add up to the bill exactly.
+**Couples (and other groups) are shown as one amount.** Since 2026-12-02 any group of 2 or more people who pay together (couple, friends, siblings, or the owner's own word) works the same way, labelled with its relation, e.g. "Deepa and Ichyaa (friends)". The calculation is always done per person (a couple counts as 2 people). On the breakdown and the PDF, the two partners appear as one line, "A and B (couple)", with one amount to pay: the sum of their two shares. Their individual amounts are not shown separately. Singles appear as before. Rounding (section 4.6) is applied to the amounts as shown, so the couple's amount and everyone else's still add up to the bill exactly.
 
 ## 5. Data (v1)
 
@@ -152,7 +152,7 @@ The breakdown shows every person's days and share, the segment table, the total,
 Household   id, name, currency = "AUD"
 Room        id, household_id, name, weight (optional)
 Housemate   id, household_id, name, room_id, move_in, move_out (optional), weight (default 1),
-            partner_id (optional, links a couple)
+            group_id, relation (optional: people who pay together)
 Bill        id, household_id, type, provider, period_start, period_end, due_date,
             total_amount, source (upload | manual), file (optional)
 BillField   bill_id, field, extracted_value, confirmed_value, confirmed (bool)
@@ -172,8 +172,8 @@ Share       bill_id, housemate_id (or owner), days, amount (AUD, 2 dp), explanat
 6. **Exclusions**: in v1, per bill (section 4.3).
 7. **Rounding**: as in section 4.6.
 8. **Bill reading**: bill images and PDFs go to a cloud service to be read; the owner confirms every value. Which service is chosen during the build.
-9. **Sharing**: the breakdown is shared as a PDF.
-10. **Paid ticks** (added 2026-12-02): the owner can tick each person's (or couple's) share of a bill as paid. A "Who owes me" screen shows what each still owes across all bills. The owner's own share is left out. Paid or not paid only: partial payments and reminders stay in phase 2.
+9. **Sharing**: the breakdown is shared as a PDF. Before sharing, the owner can pick who it is for; their amounts are highlighted, and everyone else's are still shown.
+10. **Paid ticks** (added 2026-12-02): the owner can tick each person's (or group's) share of a bill as paid. A "Who owes me" screen shows what each still owes across all bills. The owner's own share is left out. Paid or not paid only: partial payments and reminders stay in phase 2.
 
 ## 7. Later phases
 

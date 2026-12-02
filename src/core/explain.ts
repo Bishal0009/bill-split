@@ -62,13 +62,13 @@ export function stretchAmounts(r: SplitOk, s: Stretch): { label: string; amount:
   return out;
 }
 
-/** Who lived there in a stretch, with a couple named together. */
+/** Who lived there in a stretch, with a group named together. */
 export function stretchPresent(r: SplitOk, s: Stretch, names: Map<Id, string>): string {
   const seen = new Set<Id>();
   const out: string[] = [];
   for (const id of s.presentIds) {
     if (seen.has(id)) continue;
-    const line = r.lines.find((l) => l.isCouple && l.ids.includes(id));
+    const line = r.lines.find((l) => l.isGroup && l.ids.includes(id));
     if (line && line.ids.every((x) => s.presentIds.includes(x))) {
       line.ids.forEach((x) => seen.add(x));
       out.push(line.label);
@@ -96,6 +96,36 @@ function equalWeights(s: Stretch): boolean {
 interface Term {
   calc: string;
   sentence: string;
+}
+
+export interface ShareRow {
+  stretch: Stretch;
+  /** How the stretch was shared, short: '$3.20 ÷ 5 = $0.64 a day', '40% of $128.19'. */
+  how: string;
+  amount: Fraction;
+}
+
+/** One person's share, one row per stretch they paid in (compact form for the PDF). */
+export function shareRows(r: SplitOk, id: Id): ShareRow[] {
+  const rows: ShareRow[] = [];
+  for (const s of r.stretches) {
+    const part = s.parts.find((p) => p.id === id);
+    if (!part) continue;
+    let how: string;
+    if (s.method === 'weights') {
+      const pd = perDay(r, s, part.value);
+      const eq = pd.isInteger() && r.dailyCost.isInteger() ? '=' : '≈';
+      how = equalWeights(s)
+        ? `${money(r.dailyCost)} ÷ ${s.parts.length} ${eq} ${money(pd)} a day`
+        : `weight ${trimNumber(part.value)} of ${trimNumber(s.totalValue)} ${eq} ${money(pd)} a day`;
+    } else if (s.method === 'percentages') {
+      how = `${trimNumber(part.value.mul(100).div(s.totalValue))}% of ${money(s.cost)}`;
+    } else {
+      how = `${trimNumber(part.value)} of ${trimNumber(s.totalValue)} portions of ${money(s.cost)}`;
+    }
+    rows.push({ stretch: s, how, amount: part.amount });
+  }
+  return rows;
 }
 
 /** Terms of one person's share: one per stretch they paid in. */
@@ -134,7 +164,7 @@ function capitalise(s: string): string {
   return s.charAt(0).toUpperCase() + s.slice(1);
 }
 
-function roundingNote(line: BreakdownLine): string | null {
+export function roundingNote(line: BreakdownLine): string | null {
   if (!line.roundingAdjustment) return null;
   const c = Math.abs(line.roundingAdjustment);
   return `${c === 1 ? '1 cent was' : `${c} cents were`} ${line.roundingAdjustment > 0 ? 'added' : 'taken off'} in rounding so the shares add up to the bill exactly.`;
@@ -173,11 +203,11 @@ export function explainLine(r: SplitOk, line: BreakdownLine, housemates: Housema
   const header = [billHeadline(r), dailyCostLine(r)];
   const note = roundingNote(line);
 
-  if (!line.isCouple) {
+  if (!line.isGroup) {
     const e = personExplanation(r, line.ids[0], names, line.cents);
     return { calc: e.calc, text: [...header, ...e.text, ...(note ? [note] : [])] };
   }
-  // Couple: one amount, the sum of both partners' shares (spec 4.7).
+  // Group (couple, friends...): one amount, the sum of the members' shares (spec 4.7).
   const text = [...header];
   const amounts: string[] = [];
   for (const id of line.ids) {

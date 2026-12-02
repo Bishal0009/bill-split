@@ -170,6 +170,36 @@ export function Choice<T extends string>({
   );
 }
 
+/** A row of choices; any number can be selected. */
+export function MultiChoice({
+  options,
+  value,
+  onChange,
+}: {
+  options: { value: string; label: string }[];
+  value: string[];
+  onChange: (v: string[]) => void;
+}) {
+  return (
+    <View style={styles.chips}>
+      {options.map((o) => {
+        const on = value.includes(o.value);
+        return (
+          <Pressable
+            key={o.value}
+            accessibilityRole="checkbox"
+            accessibilityState={{ checked: on }}
+            onPress={() => onChange(on ? value.filter((v) => v !== o.value) : [...value, o.value])}
+            style={[styles.chip, on && styles.chipOn]}
+          >
+            <Text style={{ color: on ? colors.primaryText : colors.text }}>{on ? `✓ ${o.label}` : o.label}</Text>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
 export function Check({ label, value, onChange }: { label: string; value: boolean; onChange: (v: boolean) => void }) {
   return (
     <Pressable
